@@ -1,0 +1,2675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Poultry House 3D</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: #F5F0EB; touch-action: none; overscroll-behavior: none; }
+  #canvas-wrap { position: fixed; inset: 0; touch-action: none; }
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(10,8,6,0.28) 100%);
+    mix-blend-mode: multiply;
+  }
+  canvas { display: block; touch-action: none; }
+
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    font-family: 'Georgia', 'Times New Roman', serif;
+  }
+
+  #toolbar {
+    position: absolute; right: 10px; top: 58px;
+    display: flex; flex-direction: column; gap: 8px;
+    pointer-events: auto;
+  }
+  .tbtn {
+    width: 42px; height: 42px; border-radius: 10px;
+    background: rgba(35,28,20,0.72); border: 1px solid rgba(232,201,122,0.35);
+    color: #FBF3E4; font-size: 18px; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .tbtn.active { background: #B24A3A; border-color: #E8C97A; }
+
+  #bottom-hint {
+    position: absolute; bottom: 14px; left: 0; right: 0;
+    text-align: center; color: rgba(251,243,228,0.85);
+    font-size: 11.5px; letter-spacing: 0.02em;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+    font-family: -apple-system, system-ui, sans-serif;
+    transition: opacity 0.6s ease;
+  }
+
+  #loading {
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at 50% 30%, #163446 0%, #0d2430 55%, #081821 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #EAF7F5; z-index: 50; transition: opacity 0.5s ease;
+    font-family: 'Georgia', serif;
+  }
+  #loading .egg {
+    width: 34px; height: 42px; border-radius: 50% 50% 48% 48% / 55% 55% 45% 45%;
+    background: linear-gradient(160deg, #7FE3D4, #2FB8AE);
+    box-shadow: 0 0 22px rgba(79,209,197,0.55);
+    margin-bottom: 18px;
+    animation: bob 1s ease-in-out infinite;
+  }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  #loading h1 {
+    margin: 0 0 22px; font-size: 22px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: #EAF7F5; text-shadow: 0 0 18px rgba(79,209,197,0.4); font-weight: 600;
+  }
+  #loading .bar-track {
+    width: 220px; height: 8px; border-radius: 999px;
+    background: rgba(234,247,245,0.12); overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(234,247,245,0.15);
+  }
+  #loading .bar-fill {
+    width: 0%; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #2FB8AE, #7FE3D4);
+    box-shadow: 0 0 10px rgba(127,227,212,0.7);
+    transition: width 0.12s linear;
+  }
+  #loading p { margin: 12px 0 0; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #8FB8C9; }
+  #loading #enter-btn {
+    margin-top: 26px; padding: 12px 34px; border-radius: 999px; border: 1px solid rgba(127,227,212,0.55);
+    background: linear-gradient(150deg, #2FB8AE, #1c8b83); color: #EAF7F5;
+    font-family: -apple-system, system-ui, sans-serif; font-size: 14px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    box-shadow: 0 6px 20px rgba(47,184,174,0.4);
+    opacity: 0; transform: translateY(10px) scale(0.96); pointer-events: none;
+    transition: opacity 0.45s ease, transform 0.45s cubic-bezier(.2,.9,.3,1);
+  }
+  #loading #enter-btn.show { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+  #loading #enter-btn:active { transform: scale(0.94); }
+
+  #info-panel {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: #FBF3E4; border-top: 3px solid #B24A3A;
+    border-radius: 18px 18px 0 0;
+    padding: 16px 18px calc(20px + env(safe-area-inset-bottom));
+    transform: translateY(105%);
+    transition: transform 0.35s cubic-bezier(.2,.9,.3,1);
+    pointer-events: auto;
+    max-height: 46vh; overflow-y: auto;
+    box-shadow: 0 -6px 24px rgba(0,0,0,0.35);
+    font-family: -apple-system, system-ui, sans-serif;
+  }
+  #info-panel.open { transform: translateY(0); }
+  #info-panel .cat {
+    display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: #fff; background: #B24A3A;
+    padding: 3px 9px; border-radius: 999px; margin-bottom: 8px;
+  }
+  #info-panel h2 {
+    margin: 0 0 6px; font-size: 19px; color: #241C14; font-family: 'Georgia', serif;
+  }
+  #info-panel p.desc { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; color: #4a3f30; }
+  #info-panel .specs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+  #info-panel .spec { border-top: 1px solid #E5D8C0; padding-top: 6px; }
+  #info-panel .spec .l { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #9a8a6f; }
+  #info-panel .spec .v { font-size: 13px; color: #241C14; font-weight: 600; }
+  #close-panel {
+    position: absolute; top: 12px; right: 14px; width: 28px; height: 28px;
+    border-radius: 50%; background: #EFE4D0; color: #6b5c46; border: none;
+    font-size: 16px; line-height: 28px; text-align: center;
+  }
+
+  /* ---------- Jump-to navigator (expandable FAB) ---------- */
+  #navigator {
+    position: absolute; left: 14px; bottom: 22px;
+    pointer-events: auto;
+    display: flex; flex-direction: column-reverse; align-items: flex-start;
+    gap: 10px;
+    font-family: -apple-system, system-ui, sans-serif;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    z-index: 5;
+  }
+  /* Tuck the navigator away while the info sheet is open so they don't overlap */
+  #info-panel.open ~ #navigator {
+    opacity: 0; pointer-events: none; transform: translateY(20px);
+  }
+  #nav-fab {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(155deg, #B24A3A, #8f3527);
+    border: 1px solid rgba(232,201,122,0.55);
+    box-shadow: 0 6px 18px rgba(35,20,10,0.45), 0 0 0 4px rgba(178,74,58,0.12);
+    display: flex; align-items: center; justify-content: center;
+    color: #FBF3E4; font-size: 22px;
+    transition: transform 0.3s cubic-bezier(.2,.9,.3,1), background 0.3s ease;
+  }
+  #nav-fab svg { width: 22px; height: 22px; transition: transform 0.35s cubic-bezier(.2,.9,.3,1); }
+  #navigator.open #nav-fab { background: linear-gradient(155deg, #241C14, #3a2e20); }
+  #navigator.open #nav-fab svg { transform: rotate(135deg); }
+
+  #nav-list {
+    display: flex; flex-direction: column; gap: 8px;
+    max-height: 0; overflow: hidden; opacity: 0;
+    transform: translateY(10px);
+    transition: max-height 0.4s cubic-bezier(.2,.9,.3,1), opacity 0.3s ease, transform 0.35s cubic-bezier(.2,.9,.3,1);
+  }
+  #navigator.open #nav-list { max-height: 420px; opacity: 1; transform: translateY(0); }
+
+  .nav-pill {
+    display: flex; align-items: center; gap: 9px;
+    background: rgba(35,28,20,0.82); backdrop-filter: blur(6px);
+    border: 1px solid rgba(232,201,122,0.3);
+    border-radius: 999px; padding: 8px 16px 8px 8px;
+    color: #FBF3E4; font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em;
+    white-space: nowrap;
+    transform: translateX(-6px); opacity: 0;
+    transition: transform 0.3s ease, opacity 0.3s ease, background 0.2s ease;
+  }
+  #navigator.open .nav-pill { transform: translateX(0); opacity: 1; }
+  .nav-pill:active { background: rgba(178,74,58,0.9); }
+  .nav-pill .dot {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; flex-shrink: 0;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25);
+  }
+
+  #nav-hint {
+    position: absolute; left: 62px; bottom: 16px;
+    background: rgba(35,28,20,0.82); color: #FBF3E4;
+    font-size: 11.5px; padding: 6px 12px; border-radius: 999px;
+    white-space: nowrap; pointer-events: none;
+    border: 1px solid rgba(232,201,122,0.3);
+    transition: opacity 0.6s ease;
+  }
+
+  #tap-dot {
+    position: fixed; width: 10px; height: 10px; border-radius: 50%;
+    background: #E8C97A; border: 2px solid #241C14; pointer-events: none;
+    transform: translate(-50%, -50%); display: none; z-index: 20;
+  }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="vignette"></div>
+
+<div id="loading">
+  <div class="egg"></div>
+  <h1>3D Poultry House</h1>
+  <div class="bar-track"><div class="bar-fill" id="load-bar"></div></div>
+  <p id="load-pct">0%</p>
+  <button id="enter-btn">Enter</button>
+</div>
+
+<div id="hud">
+  <div id="toolbar">
+    <button class="tbtn active" id="btn-rotate" title="Auto-rotate">&#8635;</button>
+    <button class="tbtn" id="btn-dark" title="Dark mode">&#9789;</button>
+    <button class="tbtn" id="btn-wire" title="Wireframe">&#9636;</button>
+    <button class="tbtn" id="btn-reset" title="Reset view">&#8962;</button>
+  </div>
+
+  <div id="bottom-hint">drag to orbit &middot; pinch to zoom &middot; tap to inspect</div>
+</div>
+
+<div id="info-panel">
+  <button id="close-panel">&times;</button>
+  <span class="cat" id="p-cat">Category</span>
+  <h2 id="p-name">Equipment</h2>
+  <p class="desc" id="p-desc"></p>
+  <div class="specs" id="p-specs"></div>
+</div>
+
+<div id="navigator">
+  <button id="nav-fab" title="Jump to system">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  </button>
+  <div id="nav-list"></div>
+  <div id="nav-hint">Jump to a system &rarr;</div>
+</div>
+
+<div id="tap-dot"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Equipment data (subset with hotspots) ----------
+  var EQUIPMENT = [
+    { id: 'building', name: 'Building Structure', category: 'Structure', color: '#8B8680',
+      desc: 'Insulated poultry house shell with gable roof, concrete foundation, and metal frame construction, built to hold a stable indoor climate and keep the flock biosecure.',
+      specs: [['Dimensions','30m x 12m x 4m'],['Wall Panels','100mm insulated'],['Roof Panels','150mm insulated'],['Frame','Galvanized steel']],
+      pos: [0, 4.2, -5.9] },
+    { id: 'exhaust-fans', name: 'Exhaust Fans', category: 'Ventilation', color: '#4A90E2',
+      desc: 'Cone fans on the rear wall create negative pressure, pulling fresh air through cooling pads to manage temperature and air quality.',
+      specs: [['Quantity','4 units'],['Airflow','36,000 CFM each'],['Motor','1.5 HP'],['Control','Variable speed']],
+      pos: [-10, 3, -6.3] },
+    { id: 'cooling-pads', name: 'Cooling Pads', category: 'Ventilation', color: '#4A90E2',
+      desc: 'Evaporative cooling pads on the intake wall lower incoming air temperature through the natural process of water evaporation.',
+      specs: [['Size','8m x 1.5m'],['Material','Cellulose honeycomb'],['Water Flow','15 L/min'],['Cooling','5-10 C reduction']],
+      pos: [0, 2.2, 6.3] },
+    { id: 'feed-silo', name: 'Feed Silo', category: 'Feeding', color: '#D4A017',
+      desc: 'Exterior galvanized steel silo stores feed, connected to an internal auger system for automated delivery through the house.',
+      specs: [['Capacity','15 tons'],['Diameter','2.5m'],['Height','4.5m'],['Material','Galvanized steel']],
+      pos: [-18, 5, 0] },
+    { id: 'feed-augers', name: 'Feed Auger Lines', category: 'Feeding', color: '#D4A017',
+      desc: 'Two parallel auger chains running the length of the house deliver feed from the silo to the pan feeders at regular intervals.',
+      specs: [['Length','28m'],['Tube','75mm diameter'],['Motor','2.2 kW each'],['Lines','2 parallel']],
+      pos: [0, 5.5, -2] },
+    { id: 'pan-feeders', name: 'Pan Feeders', category: 'Feeding', color: '#D4A017',
+      desc: 'Round plastic feeders spaced along auger lines, each serving roughly 50 birds with an auto-fill system.',
+      specs: [['Quantity','16 units'],['Diameter','330mm'],['Feature','Anti-waste grill'],['System','Auto-fill']],
+      pos: [7, 0.6, 2] },
+    { id: 'water-lines', name: 'Water Lines', category: 'Drinking', color: '#4A90A4',
+      desc: 'Pressurized PVC pipes running lengthwise through the house deliver clean water to nipple drinkers at regular intervals.',
+      specs: [['Length','28m x 2 lines'],['Pipe','25mm PVC'],['Pressure','2-3 bar'],['Material','Food-grade PVC']],
+      pos: [0, 3.9, -1.2] },
+    { id: 'nipple-drinkers', name: 'Nipple Drinkers', category: 'Drinking', color: '#4A90A4',
+      desc: 'Stainless steel nipples let birds trigger water flow by pecking, keeping water clean while minimizing spillage.',
+      specs: [['Quantity','32 units'],['Activation','360 degrees'],['Flow Rate','40-60 mL/min'],['Material','Stainless steel'],['Drop height','Adjustable to flock age']],
+      pos: [5, 1.05, 1.2] },
+    { id: 'brooders', name: 'Brooder Heaters', category: 'Heating', color: '#D4574A',
+      desc: 'Suspended radiant heaters provide focused warmth for chicks during brooding, with adjustable hanging height.',
+      specs: [['Quantity','4 units'],['Power','15-20 kW each'],['Fuel','Gas-powered'],['Height','0-3m adjustable']],
+      pos: [-7, 5.6, 0] },
+    { id: 'radiant-tubes', name: 'Radiant Heater Tubes', category: 'Heating', color: '#D4574A',
+      desc: 'Long infrared tubes run the length of the house providing uniform whole-house heating through radiant heat transfer.',
+      specs: [['Length','2 x 10m tubes'],['Power','25 kW total'],['Type','Infrared radiation'],['Coverage','Full length']],
+      pos: [4, 6.6, 0] },
+    { id: 'led-lights', name: 'LED Lighting', category: 'Lighting', color: '#FFF8DC',
+      desc: 'Programmable LED strips deliver the right light spectrum and intensity for bird welfare and production cycles.',
+      specs: [['Rows','4 x 28m'],['Power','20W/m'],['Control','Dimmable 0-100%'],['Schedule','Programmable']],
+      pos: [0, 7, 4.5] },
+    { id: 'nest-boxes', name: 'Nesting Boxes', category: 'Egg Collection', color: '#8B6914',
+      desc: 'Automated roll-away nesting boxes encourage hens to lay in one place, keeping eggs clean and reducing breakage.',
+      specs: [['Quantity','2 rows x 8 boxes'],['Entrance','30 x 40cm'],['Feature','Auto egg roll-away'],['Material','Durable plastic']],
+      pos: [-13, 1.8, -4] },
+    { id: 'egg-belts', name: 'Egg Collection Belts', category: 'Egg Collection', color: '#8B6914',
+      desc: 'Conveyor belts beneath the nesting boxes carry eggs to a central collection point for efficient, low-damage gathering.',
+      specs: [['Length','2 x 28m'],['Width','100mm'],['Speed','0.1-0.5 m/s'],['Material','Food-grade']],
+      pos: [-13, 0.85, -3.3] },
+    { id: 'litter', name: 'Litter Floor', category: 'Manure', color: '#4A6741',
+      desc: 'Wood shavings covering the floor absorb moisture and provide cushioning underfoot for the flock.',
+      specs: [['Depth','100mm'],['Material','Wood shavings'],['Change','Per flock'],['Function','Moisture absorption']],
+      pos: [8, 0.3, -3] },
+    { id: 'sensors', name: 'Environmental Sensors', category: 'Monitoring', color: '#8FBF8B',
+      desc: 'Temperature and humidity sensors placed throughout the house feed real-time data to the central controller for automated climate management.',
+      specs: [['Quantity','4 units'],['Temperature','+/-0.5 C accuracy'],['Humidity','+/-3% RH'],['Connection','Wireless']],
+      pos: [-8, 3.6, 5.4] },
+    { id: 'controller', name: 'Control Panel', category: 'Monitoring', color: '#8FBF8B',
+      desc: 'Central control unit manages ventilation, heating, feeding, and lighting systems with a touch-screen interface.',
+      specs: [['Interface','Touch-screen'],['Network','WiFi/Ethernet'],['Alerts','Alarm system'],['Control','Full automation']],
+      pos: [13.8, 2.6, 5.4] },
+    { id: 'chickens', name: 'Laying Flock', category: 'Livestock', color: '#B24A3A',
+      desc: 'A mixed-breed laying flock roams the litter floor between the feeders, drinkers, and nest boxes throughout the day, with a cluster of younger chicks kept near the brooder heaters.',
+      specs: [['Birds shown','20 hens + 6 chicks'],['Behavior','Wander & peck'],['Housing','Free-run floor'],['Diet','Layer feed + water']],
+      pos: [0, 1, 0] },
+    { id: 'inlet-vents', name: 'Side-Wall Inlet Vents', category: 'Ventilation', color: '#4A90E2',
+      desc: 'Louvered inlet vents along both side walls open automatically to let fresh air in as the exhaust fans pull air through the house, keeping air speed and pressure balanced.',
+      specs: [['Quantity','6 per side'],['Type','Motorized louver'],['Opening','0-90 degrees'],['Control','Static pressure linked']],
+      pos: [-15.3, 4, -4] },
+    { id: 'ridge-vent', name: 'Ridge Ventilation', category: 'Ventilation', color: '#4A90E2',
+      desc: 'A continuous vented cap along the roof ridge lets hot, humid air rise and escape naturally, working alongside the powered fans for backup and mild-weather airflow.',
+      specs: [['Length','26m continuous'],['Type','Natural convection'],['Function','Passive backup'],['Weatherproofing','Baffled cap']],
+      pos: [0, 8.6, 0] },
+    { id: 'circulation-fans', name: 'Ceiling Circulation Fans', category: 'Ventilation', color: '#4A90E2',
+      desc: 'Downward-facing basket fans hung from the ceiling stir the air over the flock, preventing stale pockets and evening out temperature between the floor and roofline.',
+      specs: [['Quantity','2 units'],['Diameter','0.9m'],['Airflow','Destratification'],['Motor','0.5 HP each']],
+      pos: [-3, 7, 0] },
+    { id: 'disinfectant-station', name: 'Disinfectant Foot-Dip Station', category: 'Biosecurity', color: '#5C9E7C',
+      desc: 'A footbath and sprayer stand at the entrance so every person disinfects boots and hands before entering, stopping disease from being carried in from outside.',
+      specs: [['Location','Main entrance'],['Solution','Iodine/QAC based'],['Change','Daily or when soiled'],['Signage','Mandatory use']],
+      pos: [11, 1.1, 8.6] },
+    { id: 'personnel-room', name: 'Personnel Room', category: 'Facilities', color: '#8B7355',
+      desc: 'An attached staff room for changing into clean coveralls, washing up, and taking breaks, keeping street clothes and outside contamination away from the flock.',
+      specs: [['Use','Changing & breaks'],['Layout','Locker + desk'],['Access','Separate exterior door'],['Hygiene','Hand-wash station']],
+      pos: [18, 2, 1] },
+    { id: 'workers', name: 'Farm Workers', category: 'Staff', color: '#3A5A78',
+      desc: 'Trained staff patrol the yard and entrance, checking the silo, disinfectant point, and personnel room. Under biosecurity protocol they stay out of the litter/livestock area unless suited up and disinfected.',
+      specs: [['On site','2 shown'],['PPE','Coveralls & boots'],['Rounds','Multiple daily'],['Zoning','Yard-only patrol']],
+      pos: [-18, 1, 3] },
+    { id: 'generator', name: 'Backup Generator', category: 'Utilities', color: '#6b6b6b',
+      desc: 'A diesel standby generator with an integrated fuel cell kicks in automatically during grid outages, keeping fans, lights, and water pumps running so the flock is never left without climate control.',
+      specs: [['Output','40 kVA'],['Fuel','Diesel, 200L tank'],['Switchover','Automatic transfer'],['Runtime','Up to 30 hrs']],
+      pos: [-18, 0.8, -5] },
+    { id: 'water-tower', name: 'Water Storage Tower', category: 'Water Supply', color: '#2E7DA6',
+      desc: 'An elevated cistern behind the house gravity-feeds the drinker lines, holding a buffer supply so water pressure stays steady even if the well pump cycles off.',
+      specs: [['Capacity','5,000 L'],['Height','4.4m to base'],['Material','HDPE, UV-stable'],['Feed','Gravity to lines']],
+      pos: [0, 4.6, -9.5] },
+    { id: 'egg-packing', name: 'Egg Packing Station', category: 'Egg Collection', color: '#8B6914',
+      desc: 'Eggs arriving off the collection belt are candled, graded by size, and set into flats at this station before moving to cold storage for dispatch.',
+      specs: [['Throughput','~2,000 eggs/day'],['Grading','Candled & sized'],['Output','30-egg flats'],['Storage','Cold room, 12-13 C']],
+      pos: [-17.6, 1.0, -3.9] },
+    { id: 'cctv-camera', name: 'Perimeter CCTV', category: 'Biosecurity', color: '#5C9E7C',
+      desc: 'A weatherproof camera on the entrance corner records all vehicle and foot traffic in and out, supporting the biosecurity log and deterring unauthorized visits.',
+      specs: [['Coverage','Gate & entrance'],['Recording','Continuous, 30-day loop'],['Vision','Day/night IR'],['Access','Site manager only']],
+      pos: [15.2, 4.6, 6.2] },
+    { id: 'manure-auger', name: 'Manure Removal Auger', category: 'Manure', color: '#4A6741',
+      desc: 'A low channel auger beneath the rear wall carries accumulated manure out to an exterior hopper for regular removal, cutting down on ammonia buildup and pest pressure.',
+      specs: [['Length','10m channel'],['Schedule','Cleared 2-3x/week'],['Hopper','1 ton capacity'],['Purpose','Ammonia & pest control']],
+      pos: [11, 0.5, -5.7] },
+    { id: 'weighbridge', name: 'Feed Weighbridge', category: 'Logistics', color: '#8B7355',
+      desc: 'A platform scale near the gate weighs incoming feed deliveries and outgoing egg loads, keeping an accurate paper trail for inventory and billing.',
+      specs: [['Capacity','5,000 kg'],['Readout','Digital, yard-visible'],['Use','Feed & egg loads'],['Logging','Ties to farm records']],
+      pos: [12.8, 1.2, 12] },
+    { id: 'delivery-truck', name: 'Delivery Truck', category: 'Logistics', color: '#8B7355',
+      desc: 'A box truck parked at the gate represents the regular delivery and pickup runs, always stopping at the disinfectant point before any driver approaches the house.',
+      specs: [['Route','Feed in, eggs out'],['Frequency','2-3x weekly'],['Protocol','No entry past gate'],['Biosecurity','Wheel spray on arrival']],
+      pos: [6, 1.3, 19] },
+    { id: 'solar-panels', name: 'Rooftop Solar Array', category: 'Utilities', color: '#2E4A6B',
+      desc: 'A south-facing panel array on the roof offsets daytime power draw from fans, lighting, and the auger motors, easing load on the backup generator during outages.',
+      specs: [['Panels','18 modules'],['Output','6.3 kW peak'],['Tilt','Matched to roof pitch'],['Tie-in','Grid-tied w/ battery buffer']],
+      pos: [5.5, 8.9, -1] },
+    { id: 'wind-sock', name: 'Wind Direction Sock', category: 'Monitoring', color: '#D8542A',
+      desc: 'A mounted wind sock gives staff an instant visual read on wind direction and speed, useful context when balancing natural ridge venting against the powered exhaust fans.',
+      specs: [['Height','3.2m pole'],['Type','High-vis orange/white'],['Use','Ventilation reference'],['Visibility','Yard-wide']],
+      pos: [-14, 2.8, 12] },
+    { id: 'propane-tank', name: 'Propane Supply Tank', category: 'Heating', color: '#D4574A',
+      desc: 'An above-ground propane tank feeds the gas-powered brooder heaters, refilled on a scheduled delivery route and fenced off from the livestock area.',
+      specs: [['Capacity','500 gal'],['Fuel','Propane (LPG)'],['Refill','Scheduled delivery'],['Safety','Pressure relief valve']],
+      pos: [14.2, 0.75, -3] },
+    { id: 'gatehouse', name: 'Security Gatehouse', category: 'Biosecurity', color: '#5C9E7C',
+      desc: 'A small booth at the entrance where the attendant logs visitors and vehicles and controls the barrier arm, forming the first checkpoint of the farm\u2019s biosecurity perimeter.',
+      specs: [['Staffing','1 attendant'],['Function','Visitor & vehicle log'],['Barrier','Manual lift arm'],['Coverage','24-hour access point']],
+      pos: [7.4, 1.6, 13.6] },
+    { id: 'flagpole', name: 'Farm Flagpole', category: 'Facilities', color: '#E8C97A',
+      desc: 'A flagpole in the front yard flies the farm colors, a small point of pride that also gives visitors an unmistakable landmark for the entrance.',
+      specs: [['Height','6m'],['Material','Galvanized steel'],['Flag','Farm colors'],['Location','Front yard']],
+      pos: [-3, 4.4, 13] },
+    { id: 'security-lights', name: 'Perimeter Floodlights', category: 'Biosecurity', color: '#5C9E7C',
+      desc: 'Pole-mounted floodlights along the back perimeter light the yard after dark, supporting the CCTV coverage and letting night staff see the fence line clearly.',
+      specs: [['Quantity','2 poles'],['Height','5m'],['Control','Dusk-to-dawn sensor'],['Coverage','Rear perimeter']],
+      pos: [0, 5, -14] },
+    { id: 'bait-stations', name: 'Rodent Bait Stations', category: 'Biosecurity', color: '#5C9E7C',
+      desc: 'Tamper-resistant bait stations spaced along the fence line control rodents, cutting off a major route for disease to be carried onto the farm.',
+      specs: [['Quantity','3 stations'],['Placement','Fence line'],['Check','Weekly'],['Purpose','Rodent & disease control']],
+      pos: [-17, 0.35, -9] },
+    { id: 'wheel-spray-arch', name: 'Vehicle Wheel-Spray Arch', category: 'Biosecurity', color: '#5C9E7C',
+      desc: 'Every vehicle passes under this disinfectant spray arch on the gate approach lane, soaking tires and undercarriages before they ever reach the yard, closing the gap that foot-traffic controls alone do not cover.',
+      specs: [['Location','Gate approach lane'],['Solution','QAC-based, auto-mixed'],['Trigger','Wheel sensor activated'],['Coverage','Full tire & wheel arch']],
+      pos: [6.8, 1.5, 16.3] },
+    { id: 'mortality-bin', name: 'Mortality Composting Bin', category: 'Manure', color: '#4A6741',
+      desc: 'Daily mortality removal goes straight into this sealed composting bin at the rear fence line, kept well away from the flock and delivery routes so carcasses never become a disease vector.',
+      specs: [['Type','Sealed compost bin'],['Placement','Rear fence line'],['Schedule','Checked daily'],['Purpose','Carcass biosecurity']],
+      pos: [-13, 0.6, -14.5] },
+    { id: 'ammonia-sensor', name: 'Ammonia Air-Quality Sensor', category: 'Monitoring', color: '#8FBF8B',
+      desc: 'A dedicated ammonia sensor mounted at litter height flags rising gas levels before they stress the flock, feeding readings into the same controller that already manages temperature and humidity.',
+      specs: [['Gas','Ammonia (NH3)'],['Range','0-100 ppm'],['Alert','>25 ppm threshold'],['Mount','Litter-height, rear third']],
+      pos: [2, 1.08, -5.62] },
+  ];
+
+  // ---------- Renderer / scene / camera ----------
+  var wrap = document.getElementById('canvas-wrap');
+  var scene = new THREE.Scene();
+  var isDark = false;
+  scene.background = new THREE.Color(0xF5F0EB);
+  scene.fog = new THREE.Fog(0xF5F0EB, 40, 95);
+
+  var camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+  var camDist = 34, camTheta = Math.PI * 0.28, camPhi = Math.PI * 0.34;
+  var camTarget = new THREE.Vector3(0, 2.5, 0);
+
+  function updateCamera() {
+    var x = camTarget.x + camDist * Math.sin(camPhi) * Math.sin(camTheta);
+    var y = camTarget.y + camDist * Math.cos(camPhi);
+    var z = camTarget.z + camDist * Math.sin(camPhi) * Math.cos(camTheta);
+    camera.position.set(x, y, z);
+    camera.lookAt(camTarget);
+  }
+  updateCamera();
+
+  // ---------- Adaptive performance tier ----------
+  // Phones and small/coarse-pointer screens get a lighter render budget so orbit/zoom
+  // stays smooth: capped pixel ratio, smaller shadow maps, fewer grass sprites, and
+  // bloom is skipped on the smallest screens where it costs the most relative to gain.
+  var isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  var isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  var isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 600;
+  var PERF = {
+    mobile: isMobileUA || isCoarsePointer,
+    pixelRatio: (isMobileUA || isCoarsePointer) ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2),
+    shadowMapSize: (isMobileUA || isCoarsePointer) ? 2048 : 4096,
+    grassCount: (isMobileUA || isCoarsePointer) ? 70 : 160,
+    bloom: !((isMobileUA || isCoarsePointer) && isSmallScreen)
+  };
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(PERF.pixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  wrap.appendChild(renderer.domElement);
+
+  // ---------- Cinematic bloom post-processing ----------
+  // Real GPU bloom (instead of the old fake sprite-glow trick) so LEDs, brooders,
+  // the sun, and hotspot markers get a genuine soft light-bleed. Falls back to the
+  // sprite glow further down if the postprocessing scripts fail to load from CDN.
+  var composer = null, bloomPass = null;
+  if (PERF.bloom && window.THREE && THREE.EffectComposer && THREE.UnrealBloomPass) {
+    composer = new THREE.EffectComposer(renderer);
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    bloomPass = new THREE.UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.55,   // strength - kept subtle so the stylized flat-shaded look stays sharp, not blown out
+      0.55,   // radius
+      0.82    // threshold - only genuinely bright/emissive things bloom
+    );
+    composer.addPass(bloomPass);
+    var outputPass = new THREE.ShaderPass(THREE.CopyShader);
+    outputPass.renderToScreen = true;
+    composer.addPass(outputPass);
+  }
+
+  // ---------- Procedural textures (no image assets needed) ----------
+  function makeCanvas(w, h) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    return { c: c, ctx: c.getContext('2d') };
+  }
+  function noise(ctx, w, h, alpha) {
+    var img = ctx.getImageData(0, 0, w, h);
+    for (var i = 0; i < img.data.length; i += 4) {
+      var n = (Math.random() - 0.5) * alpha;
+      img.data[i] += n; img.data[i+1] += n; img.data[i+2] += n;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  // Derives a tangent-space normal map from a diffuse canvas's luminance, so flat
+  // procedural textures still catch real directional light instead of looking flat-painted.
+  function normalFromCanvas(canvas, strength) {
+    var w = canvas.width, h = canvas.height;
+    var src = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    function lum(x, y) {
+      x = (x + w) % w; y = (y + h) % h;
+      var i = (y * w + x) * 4;
+      return (src[i] * 0.299 + src[i+1] * 0.587 + src[i+2] * 0.114) / 255;
+    }
+    var out = document.createElement('canvas'); out.width = w; out.height = h;
+    var octx = out.getContext('2d');
+    var img = octx.createImageData(w, h);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var dx = (lum(x - 1, y) - lum(x + 1, y)) * strength;
+        var dy = (lum(x, y - 1) - lum(x, y + 1)) * strength;
+        var len = Math.sqrt(dx * dx + dy * dy + 1);
+        var i = (y * w + x) * 4;
+        img.data[i]   = ((dx / len) * 0.5 + 0.5) * 255;
+        img.data[i+1] = ((dy / len) * 0.5 + 0.5) * 255;
+        img.data[i+2] = ((1 / len) * 0.5 + 0.5) * 255;
+        img.data[i+3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    var tex = new THREE.CanvasTexture(out);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+  function woodTexture(base, grain) {
+    var w = 1024, h = 1024;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+    var plankW = 32;
+    for (var x = 0; x < w; x += plankW) {
+      ctx.fillStyle = 'rgba(0,0,0,' + (0.04 + Math.random() * 0.04) + ')';
+      ctx.fillRect(x, 0, 2, h);
+      for (var y = 0; y < h; y += 6) {
+        ctx.fillStyle = grain;
+        ctx.globalAlpha = 0.05 + Math.random() * 0.08;
+        ctx.fillRect(x + Math.random() * plankW, y, plankW * 0.4, 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+    noise(ctx, w, h, 8);
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+  function metalRoofTexture(base, ridge) {
+    var w = 1024, h = 512;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+    var stripe = 16;
+    for (var x = 0; x < w; x += stripe) {
+      var grad = ctx.createLinearGradient(x, 0, x + stripe, 0);
+      grad.addColorStop(0, ridge);
+      grad.addColorStop(0.5, base);
+      grad.addColorStop(1, ridge);
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, 0, stripe, h);
+    }
+    noise(ctx, w, h, 6);
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 1);
+    return tex;
+  }
+  function grassTexture() {
+    var w = 1024, h = 1024;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = '#8a9a5b'; ctx.fillRect(0, 0, w, h);
+    var blobColors = ['#7d8f52', '#94a463', '#7a8a4d', '#8B7355', '#9aa96b'];
+    for (var i = 0; i < 3200; i++) {
+      ctx.fillStyle = blobColors[i % blobColors.length];
+      ctx.globalAlpha = 0.25 + Math.random() * 0.3;
+      var r = 3 + Math.random() * 10;
+      ctx.beginPath();
+      ctx.ellipse(Math.random() * w, Math.random() * h, r, r * 0.6, Math.random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    noise(ctx, w, h, 6);
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(10, 10);
+    return tex;
+  }
+  function dirtTexture() {
+    var w = 512, h = 512;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = '#B9A582'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 1800; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? '#A6906E' : '#C6B393';
+      ctx.globalAlpha = 0.2 + Math.random() * 0.3;
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    return tex;
+  }
+  function skyTexture(top, bottom) {
+    var w = 4, h = 256;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    var grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, top);
+    grad.addColorStop(1, bottom);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+    return new THREE.CanvasTexture(o.c);
+  }
+  function featherTexture(base, accent) {
+    var w = 128, h = 128;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+    for (var row = 0; row < 9; row++) {
+      var y = row * 15;
+      for (var col = 0; col < 9; col++) {
+        var x = col * 15 + (row % 2 === 0 ? 0 : 7);
+        ctx.strokeStyle = accent; ctx.globalAlpha = 0.35;
+        ctx.beginPath();
+        ctx.arc(x, y, 8, Math.PI * 0.15, Math.PI * 0.85);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    return tex;
+  }
+
+  function padTexture() {
+    var w = 128, h = 128;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = '#7BAFC4'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(30,60,70,0.5)'; ctx.lineWidth = 2;
+    for (var x = -h; x < w; x += 10) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + h, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + h, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1);
+    return tex;
+  }
+  function litterTexture() {
+    var w = 512, h = 512;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = '#D8C9A3'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 1400; i++) {
+      ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(150,125,80,0.4)' : 'rgba(230,215,180,0.5)';
+      ctx.lineWidth = 1 + Math.random();
+      var x1 = Math.random() * w, y1 = Math.random() * h;
+      var ang = Math.random() * Math.PI, len = 4 + Math.random() * 10;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + Math.cos(ang) * len, y1 + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 3);
+    return tex;
+  }
+  function beltTexture() {
+    var w = 64, h = 64;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = '#3a3a3a'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#555';
+    for (var y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 3);
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(10, 1);
+    return tex;
+  }
+
+  function concreteTexture() {
+    var w = 256, h = 256;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = '#C4BCAF'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 40; i++) {
+      ctx.strokeStyle = 'rgba(120,112,98,0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      var x1 = Math.random() * w, y1 = Math.random() * h;
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + (Math.random() - 0.5) * 60, y1 + (Math.random() - 0.5) * 60);
+      ctx.stroke();
+    }
+    for (var s = 0; s < 900; s++) {
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(80,74,64,0.12)' : 'rgba(230,225,215,0.3)';
+      ctx.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5);
+    }
+    noise(ctx, w, h, 10);
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 2);
+    return tex;
+  }
+  function plasticTexture() {
+    var w = 128, h = 128;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.fillStyle = '#D4A017'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 60; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, 6 + Math.random() * 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    noise(ctx, w, h, 6);
+    var tex = new THREE.CanvasTexture(o.c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 1);
+    return tex;
+  }
+
+  var padTex = padTexture();
+  var litterTex = litterTexture();
+  var beltTex = beltTexture();
+  var plasticTex = plasticTexture();
+  var concreteTex = concreteTexture();
+  attachNormal(concreteTex, 1.2, 6, 2);
+
+  // ---------- Realism pass: derive normal maps so surfaces respond to real directional light ----------
+  function attachNormal(diffuseTex, strength, repeatX, repeatY) {
+    var nmap = normalFromCanvas(diffuseTex.image, strength);
+    nmap.repeat.set(repeatX, repeatY);
+    diffuseTex.__normalMap = nmap;
+    return nmap;
+  }
+
+
+  var skyLight = skyTexture('#BFE3F0', '#F5F0EB');
+  var skyDark = skyTexture('#0a0a18', '#241c22');
+  scene.background = skyLight;
+
+  // Large inward-facing sphere used purely to crossfade smoothly to the dark-mode sky
+  var skyDomeMat = new THREE.MeshBasicMaterial({
+    map: skyDark, side: THREE.BackSide, transparent: true, opacity: 0, fog: false, depthWrite: false
+  });
+  var skyDome = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), skyDomeMat);
+  scene.add(skyDome);
+
+  var woodTexLight = woodTexture('#C8C2B8', '#8a8074');
+  var woodTexDark = woodTexture('#3A3530', '#151210');
+  var metalTexLight = metalRoofTexture('#B0A898', '#8f8676');
+  var metalTexDark = metalRoofTexture('#4A453D', '#2b2822');
+  var grassTex = grassTexture();
+  var dirtTex = dirtTexture();
+  attachNormal(woodTexLight, 1.6, 1, 1);
+  attachNormal(woodTexDark, 1.6, 1, 1);
+  attachNormal(metalTexLight, 2.6, 1, 1);
+  attachNormal(metalTexDark, 2.6, 1, 1);
+  attachNormal(grassTex, 1.4, 10, 10);
+  attachNormal(dirtTex, 1.8, 3, 3);
+  attachNormal(litterTex, 1.3, 6, 3);
+
+  // ---------- Lights ----------
+  var ambient = new THREE.AmbientLight(0xffffff, 0.42);
+  scene.add(ambient);
+  var sun = new THREE.DirectionalLight(0xfff5e6, 1.25);
+  sun.position.set(15, 25, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(PERF.shadowMapSize, PERF.shadowMapSize);
+  sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+  sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+  sun.shadow.camera.far = 60;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
+  sun.shadow.radius = 2;
+  scene.add(sun);
+  var fill = new THREE.DirectionalLight(0xe6f0ff, 0.3);
+  fill.position.set(-10, 15, -10);
+  scene.add(fill);
+  var rim = new THREE.DirectionalLight(0xFFEFD0, 0.35);
+  rim.position.set(-18, 8, -14);
+  scene.add(rim);
+  var hemi = new THREE.HemisphereLight(0x87CEEB, 0x8B7355, 0.28);
+  scene.add(hemi);
+
+  // ---------- Fake-bloom glow sprites (soft radial glow behind emissive elements) ----------
+  function glowSpriteTexture() {
+    var w = 64, h = 64;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    var grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.4, 'rgba(255,255,255,0.5)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+    return new THREE.CanvasTexture(o.c);
+  }
+  var glowTex = glowSpriteTexture();
+  var glowSprites = [];
+  function addGlow(x, y, z, color, size, baseOpacity) {
+    var mat = new THREE.SpriteMaterial({
+      map: glowTex, color: color, transparent: true, opacity: baseOpacity,
+      depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    var sp = new THREE.Sprite(mat);
+    sp.position.set(x, y, z);
+    sp.scale.set(size, size, 1);
+    sp.userData.baseOpacity = baseOpacity;
+    scene.add(sp);
+    glowSprites.push(sp);
+    return sp;
+  }
+
+  // ---------- Ground ----------
+  var floorMat = new THREE.MeshStandardMaterial({ map: grassTex, normalMap: grassTex.__normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.95, flatShading: true });
+  var floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // Dirt yard patch right around the house so the grass reads as a farm, not a lawn.
+  var yardMat = new THREE.MeshStandardMaterial({ map: dirtTex, normalMap: dirtTex.__normalMap, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 1 });
+  var yard = new THREE.Mesh(new THREE.CircleGeometry(19, 24), yardMat);
+  yard.rotation.x = -Math.PI / 2;
+  yard.position.y = 0.005;
+  yard.receiveShadow = true;
+  scene.add(yard);
+
+  // Grass-blade clusters scattered near the fence line for real depth instead of flat texture only
+  function grassBladeTexture() {
+    var w = 32, h = 48;
+    var o = makeCanvas(w, h), ctx = o.ctx;
+    ctx.clearRect(0, 0, w, h);
+    var blades = 5;
+    for (var bl = 0; bl < blades; bl++) {
+      var bx = 4 + bl * 5 + Math.random() * 2;
+      var sway = (Math.random() - 0.5) * 6;
+      ctx.strokeStyle = bl % 2 === 0 ? '#6f8f45' : '#83a355';
+      ctx.lineWidth = 2 + Math.random();
+      ctx.beginPath();
+      ctx.moveTo(bx, h);
+      ctx.quadraticCurveTo(bx + sway, h * 0.45, bx + sway * 1.6, 2);
+      ctx.stroke();
+    }
+    var tex = new THREE.CanvasTexture(o.c);
+    return tex;
+  }
+  var grassBladeTex = grassBladeTexture();
+  var grassClusterMat = new THREE.SpriteMaterial({ map: grassBladeTex, transparent: true, alphaTest: 0.1 });
+  var grassGroup = new THREE.Group();
+  for (var gb = 0; gb < PERF.grassCount; gb++) {
+    var gAngle = Math.random() * Math.PI * 2;
+    var gRad = 17.5 + Math.random() * 3.5;
+    var gSprite = new THREE.Sprite(grassClusterMat);
+    var gScale = 0.6 + Math.random() * 0.5;
+    gSprite.scale.set(gScale * 0.7, gScale, 1);
+    gSprite.position.set(Math.cos(gAngle) * gRad, gScale * 0.5, Math.sin(gAngle) * gRad);
+    grassGroup.add(gSprite);
+  }
+  scene.add(grassGroup);
+
+  var grid = new THREE.GridHelper(120, 60, 0x3a3a3a, 0x3a3a3a);
+  grid.material.opacity = 0.05;
+  grid.material.transparent = true;
+  grid.position.y = 0.02;
+  scene.add(grid);
+
+  // ---------- Helper: outlined flat box ----------
+  var outlineMat = new THREE.LineBasicMaterial({ color: 0x211c16 });
+  function outlinedMesh(geometry, color, opts) {
+    opts = opts || {};
+    var matParams = {
+      flatShading: true,
+      roughness: opts.roughness !== undefined ? opts.roughness : 0.8,
+      metalness: opts.metalness || 0.05,
+      transparent: !!opts.transparent, opacity: opts.opacity !== undefined ? opts.opacity : 1,
+      emissive: opts.emissive || 0x000000, emissiveIntensity: opts.emissiveIntensity || 0
+    };
+    if (opts.map) {
+      matParams.map = opts.map; matParams.color = 0xffffff;
+      if (opts.map.__normalMap) { matParams.normalMap = opts.map.__normalMap; matParams.normalScale = new THREE.Vector2(0.7, 0.7); }
+    }
+    else { matParams.color = color; }
+    var mat = new THREE.MeshStandardMaterial(matParams);
+    var mesh = new THREE.Mesh(geometry, mat);
+    mesh.castShadow = opts.noShadow ? false : true;
+    mesh.receiveShadow = true;
+    if (!opts.noOutline) {
+      var edges = new THREE.EdgesGeometry(geometry, 20);
+      var line = new THREE.LineSegments(edges, outlineMat);
+      mesh.add(line);
+    }
+    return mesh;
+  }
+  function box(w, h, d, color, opts) { return outlinedMesh(new THREE.BoxGeometry(w, h, d), color, opts); }
+
+  // Soft dark ellipse dropped at the base of freestanding structures so they feel weighted
+  // to the ground instead of floating, without the cost of extra real-time shadow casters.
+  function groundBlob(x, z, radiusX, radiusZ, opacity) {
+    var blob = new THREE.Mesh(
+      new THREE.CircleGeometry(1, 20),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: opacity || 0.22, depthWrite: false })
+    );
+    blob.rotation.x = -Math.PI / 2;
+    blob.scale.set(radiusX, radiusZ, 1);
+    blob.position.set(x, 0.008, z);
+    scene.add(blob);
+    return blob;
+  }
+
+  // ---------- Building ----------
+  var wallColor = 0xC8C2B8, roofColor = 0xB0A898, ridgeColor = 0xA09890;
+  var buildingGroup = new THREE.Group();
+
+  var bFloor = box(30, 0.3, 12, 0xD5CFC5, { roughness: 0.95, map: litterTex });
+  bFloor.position.set(0, -0.15, 0);
+  buildingGroup.add(bFloor);
+
+  var wallL = box(0.3, 6, 12, wallColor, { map: woodTexLight }); wallL.position.set(-15, 3, 0); buildingGroup.add(wallL);
+  var wallR = box(0.3, 6, 12, wallColor, { map: woodTexLight }); wallR.position.set(15, 3, 0); buildingGroup.add(wallR);
+  var wallB = box(30, 6, 0.3, wallColor, { map: woodTexLight }); wallB.position.set(0, 3, -6); buildingGroup.add(wallB);
+  var wallF = box(30, 6, 0.3, wallColor, { map: woodTexLight }); wallF.position.set(0, 3, 6); buildingGroup.add(wallF);
+
+  var roofL = box(16, 0.2, 12, roofColor, { roughness: 0.7, map: metalTexLight });
+  roofL.position.set(-5.5, 7.2, 0); roofL.rotation.z = 0.393; buildingGroup.add(roofL);
+  var roofR = box(16, 0.2, 12, roofColor, { roughness: 0.7, map: metalTexLight });
+  roofR.position.set(5.5, 7.2, 0); roofR.rotation.z = -0.393; buildingGroup.add(roofR);
+
+  var ridge = box(0.5, 0.3, 12.2, ridgeColor); ridge.position.set(0, 8.15, 0); buildingGroup.add(ridge);
+  var foundation = box(31, 0.5, 13, 0xC0B8AC, { roughness: 0.95, map: concreteTex });
+  foundation.position.set(0, -0.45, 0); buildingGroup.add(foundation);
+
+  [-12, -8, -4, 0, 4, 8, 12].forEach(function (x) {
+    var c1 = box(0.4, 6, 0.4, 0x9E9688, { map: concreteTex }); c1.position.set(x, 3, -5.5); buildingGroup.add(c1);
+    var c2 = box(0.4, 6, 0.4, 0x9E9688, { map: concreteTex }); c2.position.set(x, 3, 5.5); buildingGroup.add(c2);
+  });
+
+  // Door on the front wall, and small windows for a lived-in feel.
+  var door = box(1.6, 3, 0.12, 0x5A4632, { roughness: 0.6 });
+  door.position.set(11, 1.6, 6.05); buildingGroup.add(door);
+  var handle = outlinedMesh(new THREE.SphereGeometry(0.06, 8, 8), 0xE8C97A, { metalness: 0.6, roughness: 0.3 });
+  handle.position.set(11.5, 1.6, 6.15); buildingGroup.add(handle);
+
+  // Small canopy over the entrance so it clearly reads as the way in
+  var canopy = box(2.4, 0.12, 1.0, 0xB0A898, { map: metalTexLight, roughness: 0.7 });
+  canopy.position.set(11, 3.35, 6.6); canopy.rotation.x = -0.12; buildingGroup.add(canopy);
+  var canopyPost1 = outlinedMesh(new THREE.CylinderGeometry(0.06, 0.06, 3.1, 8), 0x555555, { metalness: 0.5 });
+  canopyPost1.position.set(10.1, 1.55, 7.1); buildingGroup.add(canopyPost1);
+  var canopyPost2 = outlinedMesh(new THREE.CylinderGeometry(0.06, 0.06, 3.1, 8), 0x555555, { metalness: 0.5 });
+  canopyPost2.position.set(11.9, 1.55, 7.1); buildingGroup.add(canopyPost2);
+
+  [-8, -2, 4].forEach(function (wx) {
+    var frame = box(1.4, 1.1, 0.15, 0xffffff, { roughness: 0.6 });
+    frame.position.set(wx, 4, 6.08); buildingGroup.add(frame);
+    var glass = outlinedMesh(new THREE.BoxGeometry(1.1, 0.8, 0.05), 0x8FC7D9, {
+      transparent: true, opacity: 0.55, emissive: 0x2b4a52, emissiveIntensity: 0.15, noShadow: true
+    });
+    glass.position.set(wx, 4, 6.16); buildingGroup.add(glass);
+  });
+
+  // ---------- Personnel room (attached staff annex, east end) ----------
+  var personnelGroup = new THREE.Group();
+  var pFloor = box(4, 0.3, 6, 0xD5CFC5, { roughness: 0.9 });
+  pFloor.position.set(18, -0.15, 1); personnelGroup.add(pFloor);
+  var pWallBack = box(4, 3.4, 0.2, 0xC8C2B8, { map: woodTexLight }); pWallBack.position.set(18, 1.7, -2); personnelGroup.add(pWallBack);
+  var pWallFront = box(4, 3.4, 0.2, 0xC8C2B8, { map: woodTexLight }); pWallFront.position.set(18, 1.7, 3.9); personnelGroup.add(pWallFront);
+  var pWallEnd = box(0.2, 3.4, 6, 0xC8C2B8, { map: woodTexLight }); pWallEnd.position.set(20, 1.7, 1); personnelGroup.add(pWallEnd);
+  var pRoof = box(4.3, 0.2, 6.3, 0xB0A898, { map: metalTexLight, roughness: 0.7 });
+  pRoof.position.set(18, 3.55, 1); personnelGroup.add(pRoof);
+
+  var pDoor = box(1.3, 2.4, 0.12, 0x5A4632, { roughness: 0.6 });
+  pDoor.position.set(18, 1.2, 3.95); personnelGroup.add(pDoor);
+  var pHandle = outlinedMesh(new THREE.SphereGeometry(0.05, 8, 8), 0xE8C97A, { metalness: 0.6, roughness: 0.3 });
+  pHandle.position.set(18.4, 1.2, 4.02); personnelGroup.add(pHandle);
+  var pSign = box(1.1, 0.32, 0.05, 0xFBF3E4, { roughness: 0.6, noShadow: true });
+  pSign.position.set(18, 2.7, 3.95); personnelGroup.add(pSign);
+
+  var pWindow = box(1.1, 0.8, 0.12, 0xffffff, { roughness: 0.6 });
+  pWindow.position.set(19.85, 1.9, 1); pWindow.rotation.y = Math.PI / 2; personnelGroup.add(pWindow);
+  var pGlass = outlinedMesh(new THREE.BoxGeometry(0.85, 0.55, 0.05), 0x8FC7D9, {
+    transparent: true, opacity: 0.55, emissive: 0x2b4a52, emissiveIntensity: 0.15, noShadow: true
+  });
+  pGlass.rotation.y = Math.PI / 2; pGlass.position.set(19.78, 1.9, 1); personnelGroup.add(pGlass);
+
+  // Simple interior furnishing: locker bank + desk, visible through door/window
+  var lockers = box(1.6, 1.7, 0.5, 0x4A6B7A, { roughness: 0.6 });
+  lockers.position.set(19.1, 0.7, -1.5); personnelGroup.add(lockers);
+  var desk = box(1.4, 0.75, 0.7, 0x8a6a45, { map: woodTexLight, roughness: 0.8 });
+  desk.position.set(16.6, 0.22, 2.6); personnelGroup.add(desk);
+  var chairSeat = box(0.45, 0.08, 0.45, 0x333333, { roughness: 0.7 });
+  chairSeat.position.set(16.6, 0.45, 1.9); personnelGroup.add(chairSeat);
+  var chairBack = box(0.45, 0.5, 0.06, 0x333333, { roughness: 0.7 });
+  chairBack.position.set(16.6, 0.7, 1.68); personnelGroup.add(chairBack);
+  var handSink = outlinedMesh(new THREE.CylinderGeometry(0.24, 0.2, 0.18, 12), 0xEDEDED, { metalness: 0.3, roughness: 0.4 });
+  handSink.position.set(19.3, 0.85, 2.9); personnelGroup.add(handSink);
+
+  buildingGroup.add(personnelGroup);
+
+  scene.add(buildingGroup);
+
+  // ---------- Fence + trees (dresses up the yard) ----------
+  var yardGroup = new THREE.Group();
+  var fenceRadius = 19;
+  var postCount = 28;
+  // Gate sits on the fence directly in line with the entrance door (door is at x=11),
+  // so there's an actual, aligned path from outside the property to the front door.
+  var doorX = 11;
+  var gateAngle = Math.atan2(Math.sqrt(fenceRadius * fenceRadius - doorX * doorX), doorX);
+  for (var fi = 0; fi < postCount; fi++) {
+    var fa = (fi / postCount) * Math.PI * 2;
+    var fx2 = Math.cos(fa) * fenceRadius, fz2 = Math.sin(fa) * fenceRadius;
+    // Skip the stretch nearest the front door so the yard has an opening.
+    if (Math.abs(fa - gateAngle) < 0.35) continue;
+    var post = box(0.18, 1.1, 0.18, 0x8a6a45, { map: woodTexLight, roughness: 0.9 });
+    post.position.set(fx2, 0.55, fz2);
+    yardGroup.add(post);
+  }
+  for (var fi2 = 0; fi2 < postCount; fi2++) {
+    var fa2 = (fi2 / postCount) * Math.PI * 2;
+    var fa3 = ((fi2 + 1) / postCount) * Math.PI * 2;
+    if (Math.abs(fa2 - gateAngle) < 0.4) continue;
+    var mx = Math.cos((fa2 + fa3) / 2) * fenceRadius, mz = Math.sin((fa2 + fa3) / 2) * fenceRadius;
+    var rail = box(Math.PI * 2 * fenceRadius / postCount + 0.1, 0.1, 0.06, 0x8a6a45, { roughness: 0.9 });
+    rail.position.set(mx, 0.85, mz);
+    rail.rotation.y = -((fa2 + fa3) / 2) + Math.PI / 2;
+    yardGroup.add(rail);
+  }
+
+  // --- Entrance gate arch, marking the one true way in ---
+  var gateCenterX = Math.cos(gateAngle) * fenceRadius, gateCenterZ = Math.sin(gateAngle) * fenceRadius;
+  var gateDirX = -Math.sin(gateAngle), gateDirZ = Math.cos(gateAngle); // tangent direction along the fence line
+  var gatePost1X = gateCenterX - gateDirX * 1.5, gatePost1Z = gateCenterZ - gateDirZ * 1.5;
+  var gatePost2X = gateCenterX + gateDirX * 1.5, gatePost2Z = gateCenterZ + gateDirZ * 1.5;
+  var gp1 = box(0.26, 2.4, 0.26, 0x6b4a30, { roughness: 0.9 });
+  gp1.position.set(gatePost1X, 1.2, gatePost1Z); yardGroup.add(gp1);
+  var gp2 = box(0.26, 2.4, 0.26, 0x6b4a30, { roughness: 0.9 });
+  gp2.position.set(gatePost2X, 1.2, gatePost2Z); yardGroup.add(gp2);
+  var gateSpanLen = Math.hypot(gatePost2X - gatePost1X, gatePost2Z - gatePost1Z);
+  var gateHeader = box(gateSpanLen + 0.3, 0.22, 0.22, 0x6b4a30, { roughness: 0.9 });
+  gateHeader.position.set(gateCenterX, 2.5, gateCenterZ);
+  gateHeader.rotation.y = -gateAngle + Math.PI / 2;
+  yardGroup.add(gateHeader);
+  var gateSign = box(1.6, 0.5, 0.06, 0xFBF3E4, { roughness: 0.6, noShadow: true });
+  gateSign.position.set(gateCenterX, 2.15, gateCenterZ);
+  gateSign.rotation.y = -gateAngle + Math.PI / 2;
+  yardGroup.add(gateSign);
+
+  // --- Paved walkway from the gate straight to the front door, past the disinfectant station ---
+  var walkLen = gateCenterZ - 6.05;
+  var walkway = box(2.2, 0.05, walkLen, 0xA8A192, { roughness: 1, noShadow: true });
+  walkway.position.set(doorX, 0.025, 6.05 + walkLen / 2);
+  yardGroup.add(walkway);
+
+
+
+  function lowPolyTree(x, z, scale) {
+    var t = new THREE.Group();
+    var trunk = outlinedMesh(new THREE.CylinderGeometry(0.12, 0.16, 1.1, 6), 0x6b4a30, { roughness: 0.9 });
+    trunk.position.y = 0.55; t.add(trunk);
+    var leafColors = [0x5b7a3a, 0x6f8f45, 0x4f6a30];
+    for (var li = 0; li < 3; li++) {
+      var leaf = outlinedMesh(new THREE.IcosahedronGeometry(0.65 - li * 0.12, 0), leafColors[li]);
+      leaf.position.y = 1.3 + li * 0.55;
+      t.add(leaf);
+    }
+    t.position.set(x, 0, z);
+    t.scale.setScalar(scale);
+    return t;
+  }
+  var treeSpots = [
+    [-24, -14, 1.1], [-26, 6, 0.9], [-22, 16, 1.3], [24, -12, 1.0],
+    [26, 10, 1.2], [20, 18, 0.85], [-16, -22, 1.0], [14, -22, 0.95]
+  ];
+  treeSpots.forEach(function (t) { yardGroup.add(lowPolyTree(t[0], t[1], t[2])); });
+
+  scene.add(yardGroup);
+
+  // ---------- Detailed equipment subsystems ----------
+  var propsGroup = new THREE.Group();
+  var fanBlades = [];      // spin each frame
+  var sensorLEDs = [];     // pulse emissive
+  var heaterGlows = [];    // flicker emissive
+  var beltMats = [];       // scroll texture
+  var movingEggs = [];     // travel along belt
+  var floodLightMats = []; // security floodlight lenses - brighten at night
+  var floodLights = [];    // real THREE.PointLights for the floodlights - brighten at night
+
+  // --- Feed silo (exterior, west side) ---
+  var silo = outlinedMesh(new THREE.CylinderGeometry(1.25, 1.25, 4, 12), 0xB8B0A0, { metalness: 0.6, roughness: 0.35 });
+  silo.position.set(-18, 3.5, 0); propsGroup.add(silo);
+  groundBlob(-18, 0, 1.7, 1.7, 0.28);
+  var siloCone = outlinedMesh(new THREE.ConeGeometry(1.25, 1, 12), 0xB8B0A0, { metalness: 0.6, roughness: 0.35 });
+  siloCone.position.set(-18, 6, 0); propsGroup.add(siloCone);
+  var siloLeg1 = outlinedMesh(new THREE.CylinderGeometry(0.08, 0.08, 1.5, 6), 0x666666, { metalness: 0.5 });
+  siloLeg1.position.set(-18.7, 0.75, 0.5); propsGroup.add(siloLeg1);
+  var siloLeg2 = outlinedMesh(new THREE.CylinderGeometry(0.08, 0.08, 1.5, 6), 0x666666, { metalness: 0.5 });
+  siloLeg2.position.set(-17.3, 0.75, -0.5); propsGroup.add(siloLeg2);
+
+  // --- Feed auger lines: main tube from silo through wall + 2 parallel lines, drop tubes to feeders ---
+  var augerZ = [-2, 2];
+  augerZ.forEach(function (az) {
+    var tube = outlinedMesh(new THREE.CylinderGeometry(0.15, 0.15, 28, 8), 0xD4A017, { metalness: 0.4, roughness: 0.5 });
+    tube.rotation.z = Math.PI / 2;
+    tube.position.set(-1, 5.5, az);
+    propsGroup.add(tube);
+  });
+  var feedLinkPipe = outlinedMesh(new THREE.CylinderGeometry(0.17, 0.17, 4, 8), 0xD4A017, { metalness: 0.4 });
+  feedLinkPipe.rotation.z = Math.PI / 2;
+  feedLinkPipe.position.set(-16.5, 5.5, 0); propsGroup.add(feedLinkPipe);
+
+  // --- Pan feeders + drop tubes, spaced along both auger lines, lowered to bird-accessible height ---
+  for (var i = 0; i < 8; i++) {
+    var fx = -11 + i * 3.0;
+    augerZ.forEach(function (az) {
+      var drop = outlinedMesh(new THREE.CylinderGeometry(0.04, 0.04, 4.9, 6), 0xAAAAAA, { metalness: 0.5 });
+      drop.position.set(fx, 3.05, az);
+      propsGroup.add(drop);
+      var feeder = outlinedMesh(new THREE.CylinderGeometry(0.2, 0.14, 0.11, 12), 0xD4A017, { roughness: 0.75, map: plasticTex });
+      feeder.position.set(fx, 0.5, az);
+      propsGroup.add(feeder);
+      var feederRim = outlinedMesh(new THREE.CylinderGeometry(0.22, 0.22, 0.035, 12), 0xE0B84A, { roughness: 0.65, map: plasticTex });
+      feederRim.position.set(fx, 0.55, az);
+      propsGroup.add(feederRim);
+    });
+  }
+
+  // --- Water lines (overhead main) + nipple drinkers lowered on drop stems to real drinking height ---
+  var waterZ = [-1.2, 1.2];
+  waterZ.forEach(function (wz) {
+    var pipe = outlinedMesh(new THREE.CylinderGeometry(0.06, 0.06, 28, 8), 0xCFCFCF, { metalness: 0.3, roughness: 0.4 });
+    pipe.rotation.z = Math.PI / 2;
+    pipe.position.set(-1, 3.9, wz);
+    propsGroup.add(pipe);
+    for (var d = 0; d < 9; d++) {
+      var dx = -12 + d * 3.2;
+      var stem = outlinedMesh(new THREE.CylinderGeometry(0.025, 0.025, 2.75, 6), 0xCFCFCF, { metalness: 0.3, roughness: 0.4 });
+      stem.position.set(dx, 2.5, wz); propsGroup.add(stem);
+      var nipple = outlinedMesh(new THREE.ConeGeometry(0.03, 0.12, 6), 0xE0E0E0, { metalness: 0.6 });
+      nipple.position.set(dx, 1.05, wz); nipple.rotation.x = Math.PI; propsGroup.add(nipple);
+      var drop = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), new THREE.MeshStandardMaterial({ color: 0x9AD4E8, transparent: true, opacity: 0.8, roughness: 0.1 }));
+      drop.position.set(dx, 0.95, wz); propsGroup.add(drop);
+    }
+  });
+
+  // --- Cooling pads (front intake wall) ---
+  var pad = outlinedMesh(new THREE.BoxGeometry(8, 2.2, 0.2), 0x7BAFC4, { map: padTex, roughness: 0.7 });
+  pad.position.set(0, 2.2, 6.15); propsGroup.add(pad);
+  var padFrame = outlinedMesh(new THREE.BoxGeometry(8.3, 2.4, 0.08), 0x555555, { metalness: 0.5 });
+  padFrame.position.set(0, 2.2, 6.28); propsGroup.add(padFrame);
+
+  // --- Exhaust fans (rear wall) with spinning blades ---
+  var fanX = [-12, -6, 6, 12];
+  fanX.forEach(function (fx2) {
+    var housing = outlinedMesh(new THREE.CylinderGeometry(0.75, 0.75, 0.35, 16), 0x3d3d3d, { metalness: 0.5, roughness: 0.5 });
+    housing.rotation.x = Math.PI / 2;
+    housing.position.set(fx2, 3, -6.15);
+    propsGroup.add(housing);
+    var ring = outlinedMesh(new THREE.TorusGeometry(0.75, 0.06, 8, 16), 0x2a2a2a, { metalness: 0.5 });
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(fx2, 3, -6.32);
+    propsGroup.add(ring);
+
+    var bladeGroup = new THREE.Group();
+    bladeGroup.position.set(fx2, 3, -6.28);
+    for (var b = 0; b < 5; b++) {
+      var blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.62, 0.03),
+        new THREE.MeshStandardMaterial({ color: 0xdddddd, flatShading: true, roughness: 0.5 })
+      );
+      blade.position.y = 0.32;
+      blade.rotation.z = (b / 5) * Math.PI * 2;
+      var pivot = new THREE.Group();
+      pivot.rotation.z = (b / 5) * Math.PI * 2;
+      pivot.add(blade);
+      bladeGroup.add(pivot);
+    }
+    propsGroup.add(bladeGroup);
+    fanBlades.push(bladeGroup);
+  });
+
+  // --- Side-wall louvered inlet vents (fresh air intake, both long walls) ---
+  var ceilingFanBlades = [];
+  var ventZ = [-4, -1.3, 1.3, 4];
+  [-15.16, 15.16].forEach(function (vx) {
+    ventZ.forEach(function (vz) {
+      var hood = outlinedMesh(new THREE.BoxGeometry(0.08, 0.9, 0.85), 0x555555, { metalness: 0.4, roughness: 0.5 });
+      hood.position.set(vx, 4.2, vz); propsGroup.add(hood);
+      for (var sl = 0; sl < 4; sl++) {
+        var slat = outlinedMesh(new THREE.BoxGeometry(0.1, 0.14, 0.75), 0x3a3a3a, { metalness: 0.3, roughness: 0.6 });
+        slat.rotation.x = 0.5;
+        slat.position.set(vx + (vx > 0 ? 0.05 : -0.05), 3.85 + sl * 0.2, vz);
+        propsGroup.add(slat);
+      }
+    });
+  });
+
+  // --- Ridge ventilation cap (continuous, passive) ---
+  var ridgeVentBase = box(26, 0.35, 0.7, 0x9E9688, { roughness: 0.7 });
+  ridgeVentBase.position.set(0, 8.55, 0); propsGroup.add(ridgeVentBase);
+  var ridgeVentRoofL = box(13.2, 0.14, 0.78, 0xB0A898, { map: metalTexLight, roughness: 0.6 });
+  ridgeVentRoofL.position.set(-6.6, 8.85, 0); ridgeVentRoofL.rotation.z = 0.28; propsGroup.add(ridgeVentRoofL);
+  var ridgeVentRoofR = box(13.2, 0.14, 0.78, 0xB0A898, { map: metalTexLight, roughness: 0.6 });
+  ridgeVentRoofR.position.set(6.6, 8.85, 0); ridgeVentRoofR.rotation.z = -0.28; propsGroup.add(ridgeVentRoofR);
+  for (var rv = 0; rv < 12; rv++) {
+    var rvSlat = outlinedMesh(new THREE.BoxGeometry(0.06, 0.3, 0.6), 0x6b6459, { metalness: 0.3, roughness: 0.6 });
+    rvSlat.position.set(-12 + rv * 2.2, 8.55, 0); propsGroup.add(rvSlat);
+  }
+
+  // --- Ceiling circulation (destratification) fans ---
+  [-3, 3].forEach(function (cx, ci) {
+    var mount = outlinedMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 6), 0x555555, { metalness: 0.6 });
+    mount.position.set(cx, 7.35, 0); propsGroup.add(mount);
+    var motorHub = outlinedMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.18, 12), 0x3d3d3d, { metalness: 0.5, roughness: 0.5 });
+    motorHub.position.set(cx, 7, 0); propsGroup.add(motorHub);
+    var cage = outlinedMesh(new THREE.TorusGeometry(0.5, 0.03, 6, 16), 0x2a2a2a, { metalness: 0.5 });
+    cage.rotation.x = Math.PI / 2; cage.position.set(cx, 6.85, 0); propsGroup.add(cage);
+
+    var cBladeGroup = new THREE.Group();
+    cBladeGroup.position.set(cx, 6.85, 0);
+    for (var cb = 0; cb < 4; cb++) {
+      var cBlade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.44, 0.03, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0xdddddd, flatShading: true, roughness: 0.5 })
+      );
+      cBlade.position.x = 0.24;
+      var cPivot = new THREE.Group();
+      cPivot.rotation.y = (cb / 4) * Math.PI * 2;
+      cPivot.add(cBlade);
+      cBladeGroup.add(cPivot);
+    }
+    propsGroup.add(cBladeGroup);
+    ceilingFanBlades.push(cBladeGroup);
+  });
+
+  // --- Brooder heaters (hung from roof, glowing) ---
+  var brooderX = [-9, -5];
+  brooderX.forEach(function (bx) {
+    var chain = outlinedMesh(new THREE.CylinderGeometry(0.02, 0.02, 1.6, 5), 0x555555, { metalness: 0.6 });
+    chain.position.set(bx, 6.6, 0); propsGroup.add(chain);
+    var shade = outlinedMesh(new THREE.ConeGeometry(0.4, 0.35, 10), 0x555555, { roughness: 0.5 });
+    shade.position.set(bx, 5.7, 0); shade.rotation.x = Math.PI; propsGroup.add(shade);
+    var glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xFF6600, emissive: 0xFF4400, emissiveIntensity: 0.8, flatShading: true })
+    );
+    glow.position.set(bx, 5.5, 0); propsGroup.add(glow);
+    addGlow(bx, 5.5, 0, 0xFF7700, 1.1, 0.6);
+    var glowLight = new THREE.PointLight(0xFF8800, 0.6, 3.5, 2);
+    glowLight.position.set(bx, 5.4, 0); propsGroup.add(glowLight);
+    heaterGlows.push(glow.material);
+  });
+
+  // --- Radiant heater tubes (long, near ceiling) ---
+  [[-1, 6.6, -1], [4, 6.6, 1]].forEach(function (t) {
+    var tube = outlinedMesh(new THREE.CylinderGeometry(0.09, 0.09, 10, 10), 0xB84A3A, {
+      emissive: 0x992200, emissiveIntensity: 0.35, roughness: 0.4
+    });
+    tube.rotation.z = Math.PI / 2;
+    tube.position.set(t[0], t[1], t[2]);
+    propsGroup.add(tube);
+    heaterGlows.push(tube.material);
+    addGlow(t[0] - 3, t[1], t[2], 0xFF6633, 0.9, 0.3);
+    addGlow(t[0] + 3, t[1], t[2], 0xFF6633, 0.9, 0.3);
+  });
+
+  // --- LED light rows (existing look, refined) ---
+  [-3, -1, 1, 3].forEach(function (z) {
+    var strip = box(24, 0.06, 0.12, 0xFFF8DC, { emissive: 0xFFF8DC, emissiveIntensity: 0.3, noShadow: true });
+    strip.position.set(0, 7, z);
+    propsGroup.add(strip);
+    for (var fx3 = -10; fx3 <= 10; fx3 += 5) {
+      var fixture = outlinedMesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 8), 0x333333);
+      fixture.rotation.x = Math.PI / 2;
+      fixture.position.set(fx3, 6.95, z);
+      propsGroup.add(fixture);
+      if (z === -1 && fx3 % 10 === 0) addGlow(fx3, 6.9, z, 0xFFF3C0, 0.8, 0.25);
+    }
+  });
+  // Real point lights along the LED rows so the house actually lights up (especially useful in dark mode)
+  var ceilingLights = [];
+  [[-8, 1], [0, -1], [8, 1]].forEach(function (lp) {
+    var pl = new THREE.PointLight(0xFFF8DC, 0.5, 12, 2);
+    pl.position.set(lp[0], 6.8, lp[1]);
+    propsGroup.add(pl);
+    ceilingLights.push(pl);
+  });
+
+  // --- Disinfectant foot-dip / biosecurity station (front entrance) ---
+  var biosecurityGroup = new THREE.Group();
+  var dipTrayLiquidMat = new THREE.MeshStandardMaterial({ color: 0x2E9E82, transparent: true, opacity: 0.85, roughness: 0.15, metalness: 0.1 });
+  var dipTray = outlinedMesh(new THREE.BoxGeometry(1.6, 0.16, 1.0), 0xB0B0B0, { metalness: 0.4, roughness: 0.4 });
+  dipTray.position.set(11, 0.08, 8.6); biosecurityGroup.add(dipTray);
+  var dipLiquid = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.8), dipTrayLiquidMat);
+  dipLiquid.position.set(11, 0.15, 8.6); biosecurityGroup.add(dipLiquid);
+
+  var standPole = outlinedMesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 8), 0x555555, { metalness: 0.5 });
+  standPole.position.set(11.9, 0.75, 8.9); biosecurityGroup.add(standPole);
+  var sprayBottle = outlinedMesh(new THREE.CylinderGeometry(0.09, 0.11, 0.4, 10), 0x5C9E7C, { roughness: 0.5 });
+  sprayBottle.position.set(11.9, 1.35, 8.9); biosecurityGroup.add(sprayBottle);
+  var sprayCap = outlinedMesh(new THREE.ConeGeometry(0.07, 0.16, 8), 0x333333, { roughness: 0.5 });
+  sprayCap.position.set(11.9, 1.62, 8.9); biosecurityGroup.add(sprayCap);
+
+  var signPost = outlinedMesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 8), 0x6b4a30, { roughness: 0.8 });
+  signPost.position.set(10.1, 0.85, 8.9); biosecurityGroup.add(signPost);
+  var signBoard = box(0.9, 0.55, 0.05, 0xFBF3E4, { roughness: 0.6, noShadow: true });
+  signBoard.position.set(10.1, 1.55, 8.9); biosecurityGroup.add(signBoard);
+  var signStripe = box(0.9, 0.1, 0.06, 0xB24A3A, { roughness: 0.6, noShadow: true });
+  signStripe.position.set(10.1, 1.72, 8.92); biosecurityGroup.add(signStripe);
+
+  // A boot-scrub mat just before the dip tray
+  var scrubMat = box(1.3, 0.05, 0.6, 0x2b2b2b, { roughness: 0.9 });
+  scrubMat.position.set(11, 0.025, 9.4); biosecurityGroup.add(scrubMat);
+
+  propsGroup.add(biosecurityGroup);
+
+  // --- Nest boxes with sloped roof + partitions ---
+  var nestGroup = new THREE.Group();
+  for (var n = 0; n < 8; n++) {
+    var nx = -16.5 + n * 0.9;
+    var nest = box(0.82, 0.6, 0.7, 0x8B6914, { roughness: 0.9 });
+    nest.position.set(nx, 1.5, -4.6);
+    nestGroup.add(nest);
+    var lip = box(0.82, 0.08, 0.1, 0x6b510f, { roughness: 0.8 });
+    lip.position.set(nx, 1.16, -4.28);
+    nestGroup.add(lip);
+  }
+  var nestRoof = box(7.6, 0.1, 0.9, 0x6b510f, { roughness: 0.8, map: woodTexDark });
+  nestRoof.position.set(-13, 1.85, -4.6); nestRoof.rotation.x = 0.15;
+  nestGroup.add(nestRoof);
+  propsGroup.add(nestGroup);
+
+  // --- Egg collection belts beneath nest boxes, with scrolling texture + traveling eggs ---
+  var beltMat = new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.7, flatShading: true });
+  var belt = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.08, 0.5), beltMat);
+  belt.position.set(-13, 0.85, -3.9);
+  belt.castShadow = true; belt.receiveShadow = true;
+  propsGroup.add(belt);
+  beltMats.push(beltMat);
+
+  for (var eg = 0; eg < 3; eg++) {
+    var egg = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xF5EFE0, roughness: 0.35, flatShading: true })
+    );
+    egg.scale.set(0.85, 1.1, 0.85);
+    egg.castShadow = true;
+    egg.userData.startOffset = eg * 3.2;
+    propsGroup.add(egg);
+    movingEggs.push(egg);
+  }
+
+  // --- Environmental sensors on columns (blinking LED) ---
+  [[-8, 3.6, 5.4], [8, 3.6, -5.4]].forEach(function (sp) {
+    var box2 = box(0.28, 0.4, 0.12, 0xEDEDED, { roughness: 0.6 });
+    box2.position.set(sp[0], sp[1], sp[2]);
+    propsGroup.add(box2);
+    var led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.04, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x33cc33, emissive: 0x33cc33, emissiveIntensity: 0.9, flatShading: true })
+    );
+    led.position.set(sp[0], sp[1] + 0.1, sp[2] + (sp[2] > 0 ? 0.08 : -0.08));
+    propsGroup.add(led);
+    sensorLEDs.push(led.material);
+    addGlow(sp[0], sp[1] + 0.1, sp[2] + (sp[2] > 0 ? 0.08 : -0.08), 0x33cc33, 0.35, 0.5);
+  });
+
+  // --- Control panel near the door ---
+  var panelBox = box(0.9, 1.1, 0.15, 0xEDEDED, { roughness: 0.6 });
+  panelBox.position.set(13.8, 2.6, 5.4);
+  propsGroup.add(panelBox);
+  var screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.6, 0.5),
+    new THREE.MeshStandardMaterial({ color: 0x1a2a3a, emissive: 0x2a5a8a, emissiveIntensity: 0.5 })
+  );
+  screen.position.set(13.73, 2.75, 5.4); screen.rotation.y = Math.PI / 2;
+  propsGroup.add(screen);
+  addGlow(13.68, 2.75, 5.4, 0x4a9adf, 0.65, 0.4);
+  var btnColors = [0xcc3333, 0x33cc33, 0xcccc33];
+  btnColors.forEach(function (bc, bi) {
+    var bt = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 8), new THREE.MeshStandardMaterial({ color: bc, flatShading: true }));
+    bt.rotation.z = Math.PI / 2;
+    bt.position.set(13.73, 2.35 - bi * 0.14, 5.4);
+    propsGroup.add(bt);
+  });
+
+  // --- Litter bedding: dense instanced wood-shaving flecks covering the floor (single draw call) ---
+  var litterClumpGeo = new THREE.IcosahedronGeometry(0.1, 0);
+  var litterClumpMat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1 });
+  var LITTER_COUNT = 520;
+  var litterMesh = new THREE.InstancedMesh(litterClumpGeo, litterClumpMat, LITTER_COUNT);
+  litterMesh.castShadow = false;
+  litterMesh.receiveShadow = false;
+  var litterDummy = new THREE.Object3D();
+  // Pale, natural shaving tones plus a couple of darker, soiled tones for the
+  // high-traffic centre aisle where the flock spends most of its time.
+  var litterColorsLight = [0xC9B98A, 0xD8C9A3, 0xE0D2A8, 0xCBBE99];
+  var litterColorsDark = [0x8A7550, 0x7A6644];
+  var litterColorObj = new THREE.Color();
+  for (var lt = 0; lt < LITTER_COUNT; lt++) {
+    var lx = rand(-13.4, 13.4), lz = rand(-5.5, 5.5);
+    var lscale = 0.35 + Math.random() * 0.55;
+    litterDummy.position.set(lx, 0.025 + Math.random() * 0.02, lz);
+    litterDummy.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * Math.PI, (Math.random() - 0.5) * 0.5);
+    litterDummy.scale.set(lscale, lscale * 0.25, lscale);
+    litterDummy.updateMatrix();
+    litterMesh.setMatrixAt(lt, litterDummy.matrix);
+    // Litter near the centre aisle (where birds congregate most) skews darker/more soiled.
+    var soiledChance = Math.max(0, 1 - Math.abs(lz) / 3) * 0.45;
+    var palette = Math.random() < soiledChance ? litterColorsDark : litterColorsLight;
+    litterColorObj.setHex(palette[Math.floor(Math.random() * palette.length)]);
+    litterMesh.setColorAt(lt, litterColorObj);
+  }
+  litterMesh.instanceMatrix.needsUpdate = true;
+  if (litterMesh.instanceColor) litterMesh.instanceColor.needsUpdate = true;
+  propsGroup.add(litterMesh);
+
+  // --- Backup generator + fuel cell (west yard, near silo) ---
+  var generatorGroup = new THREE.Group();
+  var genPad = box(2.2, 0.1, 1.5, 0x9E9688, { roughness: 0.9, noShadow: true });
+  genPad.position.set(-18, 0.05, -5); generatorGroup.add(genPad);
+  var genHousing = box(1.7, 1.05, 0.95, 0x5A5A5A, { metalness: 0.35, roughness: 0.55 });
+  genHousing.position.set(-18, 0.62, -5); generatorGroup.add(genHousing);
+  var genLouvers = box(1.5, 0.5, 0.04, 0x3a3a3a, { metalness: 0.4 });
+  genLouvers.position.set(-18, 0.75, -4.5); generatorGroup.add(genLouvers);
+  var genTank = outlinedMesh(new THREE.CylinderGeometry(0.32, 0.32, 0.85, 10), 0xB0342A, { metalness: 0.3, roughness: 0.6 });
+  genTank.rotation.z = Math.PI / 2; genTank.position.set(-18.85, 0.5, -5); generatorGroup.add(genTank);
+  var genExhaust = outlinedMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.45, 8), 0x333333, { metalness: 0.5 });
+  genExhaust.position.set(-17.35, 1.35, -5); generatorGroup.add(genExhaust);
+  var genLightMat = new THREE.MeshStandardMaterial({ color: 0x33cc33, emissive: 0x33cc33, emissiveIntensity: 0.8, flatShading: true });
+  var genLight = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), genLightMat);
+  genLight.position.set(-17.2, 1.0, -4.55); generatorGroup.add(genLight);
+  addGlow(-17.2, 1.0, -4.55, 0x33cc33, 0.3, 0.5);
+  sensorLEDs.push(genLightMat);
+  propsGroup.add(generatorGroup);
+
+  // --- Elevated water storage tower (rear of house, gravity-feeds the drinker lines) ---
+  var waterTowerGroup = new THREE.Group();
+  [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]].forEach(function (o) {
+    var leg = outlinedMesh(new THREE.CylinderGeometry(0.065, 0.065, 3.3, 8), 0x777777, { metalness: 0.5 });
+    leg.position.set(o[0], 1.65, -9.5 + o[1]); waterTowerGroup.add(leg);
+  });
+  var wtTank = outlinedMesh(new THREE.CylinderGeometry(1.05, 1.05, 1.7, 14), 0xD8D8D8, { metalness: 0.35, roughness: 0.4 });
+  wtTank.position.set(0, 4.15, -9.5); waterTowerGroup.add(wtTank);
+  var wtCone = outlinedMesh(new THREE.ConeGeometry(1.05, 0.55, 14), 0xB8B8B8, { metalness: 0.35, roughness: 0.4 });
+  wtCone.position.set(0, 5.25, -9.5); waterTowerGroup.add(wtCone);
+  var wtPipe = outlinedMesh(new THREE.CylinderGeometry(0.055, 0.055, 3.3, 8), 0xAAAAAA, { metalness: 0.4 });
+  wtPipe.position.set(0.4, 1.65, -9.5); waterTowerGroup.add(wtPipe);
+  propsGroup.add(waterTowerGroup);
+  groundBlob(0, -9.5, 1.3, 1.3, 0.24);
+
+  // --- Egg packing station (west end of the collection belt) ---
+  var packGroup = new THREE.Group();
+  var packTable = box(1.15, 0.72, 0.85, 0x8a6a45, { map: woodTexLight, roughness: 0.8 });
+  packTable.position.set(-17.6, 0.36, -3.9); packGroup.add(packTable);
+  for (var pt = 0; pt < 2; pt++) {
+    for (var pc = 0; pc < 3; pc++) {
+      var trayEgg = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6),
+        new THREE.MeshStandardMaterial({ color: 0xF5EFE0, roughness: 0.4, flatShading: true }));
+      trayEgg.scale.set(0.85, 1.05, 0.85);
+      trayEgg.position.set(-17.85 + pc * 0.22, 0.78, -4.05 + pt * 0.3);
+      trayEgg.castShadow = true;
+      packGroup.add(trayEgg);
+    }
+  }
+  propsGroup.add(packGroup);
+
+  // --- Perimeter CCTV camera (entrance corner, slow pan) ---
+  var cctvUnits = [];
+  var cctvGroup = new THREE.Group();
+  cctvGroup.position.set(15.2, 4.6, 6.2);
+  var cctvMount = outlinedMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.28, 6), 0x333333, { metalness: 0.5 });
+  cctvMount.rotation.z = Math.PI / 2; cctvGroup.add(cctvMount);
+  var cctvBody = outlinedMesh(new THREE.CylinderGeometry(0.08, 0.1, 0.26, 10), 0x222222, { metalness: 0.6, roughness: 0.3 });
+  cctvBody.rotation.z = Math.PI / 2; cctvBody.position.x = 0.2; cctvGroup.add(cctvBody);
+  var cctvLensMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x3355ff, emissiveIntensity: 0.4, flatShading: true });
+  var cctvLens = new THREE.Mesh(new THREE.CircleGeometry(0.05, 10), cctvLensMat);
+  cctvLens.position.set(0.34, 0, 0); cctvLens.rotation.y = Math.PI / 2; cctvGroup.add(cctvLens);
+  addGlow(15.54, 4.6, 6.2, 0x3355ff, 0.28, 0.5);
+  propsGroup.add(cctvGroup);
+  cctvUnits.push(cctvGroup);
+
+  // --- Manure removal auger (low channel + hopper along rear wall) ---
+  var manureGroup = new THREE.Group();
+  var manureDuct = outlinedMesh(new THREE.CylinderGeometry(0.17, 0.17, 9, 10), 0x4A6741, { metalness: 0.3, roughness: 0.7 });
+  manureDuct.rotation.z = Math.PI / 2; manureDuct.position.set(11, 0.25, -5.7); manureGroup.add(manureDuct);
+  var manureHopper = box(0.95, 0.55, 0.75, 0x3d4a35, { roughness: 0.8 });
+  manureHopper.position.set(15.5, 0.28, -5.7); manureGroup.add(manureHopper);
+  propsGroup.add(manureGroup);
+
+  // --- Feed weighbridge platform (yard, near the gate walkway) ---
+  var scaleGroup = new THREE.Group();
+  var scalePlatform = box(3.0, 0.14, 2.0, 0x6b6459, { roughness: 0.85 });
+  scalePlatform.position.set(12.8, 0.07, 12); scaleGroup.add(scalePlatform);
+  var scalePost = outlinedMesh(new THREE.CylinderGeometry(0.05, 0.05, 1.35, 8), 0x555555, { metalness: 0.5 });
+  scalePost.position.set(14.5, 0.68, 12); scaleGroup.add(scalePost);
+  var scaleReadout = box(0.45, 0.32, 0.09, 0xEDEDED, { roughness: 0.6 });
+  scaleReadout.position.set(14.5, 1.42, 12); scaleGroup.add(scaleReadout);
+  var scaleScreenMat = new THREE.MeshStandardMaterial({ color: 0x1a2a3a, emissive: 0x2a5a8a, emissiveIntensity: 0.5, flatShading: true });
+  var scaleScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.18), scaleScreenMat);
+  scaleScreen.position.set(14.5, 1.42, 12.05); scaleGroup.add(scaleScreen);
+  addGlow(14.5, 1.42, 12.08, 0x4a9adf, 0.45, 0.4);
+  propsGroup.add(scaleGroup);
+
+  // --- Delivery truck parked outside the gate ---
+  var truckGroup = new THREE.Group();
+  truckGroup.position.set(6, 0, 19);
+  truckGroup.rotation.y = -gateAngle + Math.PI / 2 + Math.PI;
+  var truckCargo = box(2.2, 1.4, 1.6, 0xD8D8D8, { metalness: 0.15, roughness: 0.6 });
+  truckCargo.position.set(0, 1.1, -0.9); truckGroup.add(truckCargo);
+  var truckCab = box(1.2, 1.05, 1.45, 0x3A5A78, { metalness: 0.3, roughness: 0.5 });
+  truckCab.position.set(0, 0.9, 1.05); truckGroup.add(truckCab);
+  var truckWindshield = outlinedMesh(new THREE.BoxGeometry(1.0, 0.5, 0.05), 0x8FC7D9, {
+    transparent: true, opacity: 0.6, emissive: 0x2b4a52, emissiveIntensity: 0.15, noShadow: true
+  });
+  truckWindshield.position.set(0, 1.2, 1.75); truckGroup.add(truckWindshield);
+  [[-0.68, 0.85], [0.68, 0.85], [-0.68, -1.3], [0.68, -1.3]].forEach(function (w) {
+    var wheel = outlinedMesh(new THREE.CylinderGeometry(0.34, 0.34, 0.28, 12), 0x222222, { roughness: 0.8 });
+    wheel.rotation.z = Math.PI / 2; wheel.position.set(w[0], 0.34, w[1]); truckGroup.add(wheel);
+  });
+  propsGroup.add(truckGroup);
+
+  // --- Rooftop solar array (south-facing slope, offsets daytime power draw) ---
+  var solarGroup = new THREE.Group();
+  var solarPanelMat = new THREE.MeshStandardMaterial({ color: 0x1c2c40, metalness: 0.55, roughness: 0.25, flatShading: true });
+  var solarFrameMat = new THREE.MeshStandardMaterial({ color: 0xB8B8B8, metalness: 0.6, roughness: 0.4, flatShading: true });
+  for (var sp = 0; sp < 6; sp++) {
+    var panel = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 1.7), solarPanelMat);
+    panel.castShadow = true; panel.receiveShadow = true;
+    panel.position.set(2.8 - sp * 1.62, 0.03, 0);
+    // A thin grid of mullions on top gives the panel cells their glinting detail.
+    for (var gl = 1; gl < 4; gl++) {
+      var mullion = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.045, 1.7), solarFrameMat);
+      mullion.position.set(2.8 - sp * 1.62 - 0.75 + gl * 0.375, 0.03, 0);
+      solarGroup.add(mullion);
+    }
+    solarGroup.add(panel);
+  }
+  var solarFrame = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.05, 1.8), solarFrameMat);
+  solarFrame.position.set(0, -0.01, 0); solarGroup.add(solarFrame);
+  solarGroup.position.set(5.5, 7.32, -1);
+  solarGroup.rotation.z = -0.393; // matches roofR pitch
+  propsGroup.add(solarGroup);
+
+  // --- Wind direction sock (open yard, ventilation reference) ---
+  var windSockGroup = new THREE.Group();
+  var wsPole = outlinedMesh(new THREE.CylinderGeometry(0.045, 0.05, 3.2, 8), 0xAAAAAA, { metalness: 0.5 });
+  wsPole.position.y = 1.6; windSockGroup.add(wsPole);
+  var wsRing = outlinedMesh(new THREE.TorusGeometry(0.16, 0.015, 6, 12), 0xDD3311, { metalness: 0.3 });
+  wsRing.position.y = 3.15; wsRing.rotation.x = Math.PI / 2; windSockGroup.add(wsRing);
+  var wsSock = outlinedMesh(new THREE.ConeGeometry(0.16, 0.75, 10, 1, true), 0xE8542A, { roughness: 0.7, noOutline: true });
+  wsSock.rotation.z = Math.PI / 2; wsSock.position.set(0.4, 3.1, 0); windSockGroup.add(wsSock);
+  windSockGroup.userData.sock = wsSock;
+  windSockGroup.position.set(-14, 0, 12);
+  propsGroup.add(windSockGroup);
+  groundBlob(-14, 12, 0.35, 0.35, 0.2);
+
+  // --- Propane supply tank (feeds the gas brooder heaters) ---
+  var propaneGroup = new THREE.Group();
+  var propaneTank = outlinedMesh(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 10), 0xBFCBB8, { metalness: 0.3, roughness: 0.5 });
+  propaneTank.rotation.z = Math.PI / 2; propaneTank.position.y = 0.42; propaneGroup.add(propaneTank);
+  [-0.65, 0.65].forEach(function (capX) {
+    var tankCap = outlinedMesh(new THREE.SphereGeometry(0.42, 10, 10), 0xBFCBB8, { metalness: 0.3, roughness: 0.5, noOutline: true });
+    tankCap.position.set(capX, 0.42, 0); propaneGroup.add(tankCap);
+  });
+  var propaneValve = outlinedMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 8), 0x777777, { metalness: 0.6 });
+  propaneValve.position.set(-0.75, 0.42, 0); propaneValve.rotation.z = Math.PI / 2; propaneGroup.add(propaneValve);
+  [[-0.5, -0.28], [-0.5, 0.28], [0.5, -0.28], [0.5, 0.28]].forEach(function (fp) {
+    var footing = box(0.12, 0.18, 0.12, 0x555555, { metalness: 0.4, noShadow: true });
+    footing.position.set(fp[0], 0.09, fp[1]); propaneGroup.add(footing);
+  });
+  propaneGroup.position.set(14.2, 0, -3);
+  propsGroup.add(propaneGroup);
+  groundBlob(14.2, -3, 0.55, 0.45, 0.22);
+
+  // --- Security gatehouse (entrance checkpoint booth + barrier arm) ---
+  var gatehouseGroup = new THREE.Group();
+  var ghFloor = box(1.6, 0.1, 1.6, 0xC0B8AC, { roughness: 0.9, noShadow: true });
+  ghFloor.position.y = 0.05; gatehouseGroup.add(ghFloor);
+  var ghWalls = box(1.5, 2.1, 1.5, 0xC8C2B8, { map: woodTexLight });
+  ghWalls.position.y = 1.15; gatehouseGroup.add(ghWalls);
+  var ghRoof = box(1.8, 0.12, 1.8, 0xB0A898, { map: metalTexLight, roughness: 0.7 });
+  ghRoof.position.y = 2.27; gatehouseGroup.add(ghRoof);
+  var ghWindow = outlinedMesh(new THREE.BoxGeometry(1.2, 0.6, 0.04), 0x8FC7D9, {
+    transparent: true, opacity: 0.55, emissive: 0x2b4a52, emissiveIntensity: 0.18, noShadow: true
+  });
+  ghWindow.position.set(0, 1.5, 0.76); gatehouseGroup.add(ghWindow);
+  var barrierPost = outlinedMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), 0xE8C97A, { metalness: 0.4 });
+  barrierPost.position.set(1.1, 0.45, 1.9); gatehouseGroup.add(barrierPost);
+  var barrierArmPivot = new THREE.Group();
+  barrierArmPivot.position.set(1.1, 0.82, 1.9);
+  var barrierArm = box(2.6, 0.09, 0.09, 0xE8C97A, { metalness: 0.2, roughness: 0.5 });
+  barrierArm.position.set(1.3, 0, 0); barrierArmPivot.add(barrierArm);
+  [0.5, 1.15, 1.8, 2.45].forEach(function (bx) {
+    var stripe = box(0.16, 0.1, 0.1, 0xB0342A, { noShadow: true }); stripe.position.set(bx, 0, 0); barrierArmPivot.add(stripe);
+  });
+  barrierArmPivot.rotation.z = 0.9; // resting raised/open
+  gatehouseGroup.add(barrierArmPivot);
+  gatehouseGroup.position.set(7.4, 0, 13.6);
+  gatehouseGroup.rotation.y = -gateAngle + Math.PI / 2;
+  propsGroup.add(gatehouseGroup);
+  groundBlob(7.4, 13.6, 1.2, 1.0, 0.22);
+
+  // --- Farm flagpole (front yard landmark) ---
+  var flagpoleGroup = new THREE.Group();
+  var flagPole = outlinedMesh(new THREE.CylinderGeometry(0.045, 0.06, 6, 8), 0xAAAAAA, { metalness: 0.55, roughness: 0.35 });
+  flagPole.position.y = 3; flagpoleGroup.add(flagPole);
+  var flagBall = outlinedMesh(new THREE.SphereGeometry(0.08, 10, 10), 0xE8C97A, { metalness: 0.6, roughness: 0.25 });
+  flagBall.position.y = 6.02; flagpoleGroup.add(flagBall);
+  var flagCloth = outlinedMesh(new THREE.PlaneGeometry(1.1, 0.7, 6, 1), 0x14324A, { roughness: 0.7, noShadow: true, noOutline: true });
+  flagCloth.position.set(0.58, 5.55, 0); flagpoleGroup.add(flagCloth);
+  var flagStripe = outlinedMesh(new THREE.PlaneGeometry(1.1, 0.16, 6, 1), 0xE8C97A, { roughness: 0.6, noShadow: true, noOutline: true, emissive: 0xE8C97A, emissiveIntensity: 0.12 });
+  flagStripe.position.set(0.58, 5.4, 0.001); flagpoleGroup.add(flagStripe);
+  flagpoleGroup.userData.flag = flagCloth;
+  flagpoleGroup.userData.flagStripe = flagStripe;
+  flagpoleGroup.position.set(-3, 0, 13);
+  propsGroup.add(flagpoleGroup);
+  groundBlob(-3, 13, 0.3, 0.3, 0.2);
+
+  // --- Perimeter security floodlights (rear yard, dusk-to-dawn) ---
+  var floodPositions = [[-9, -14], [9, -14]];
+  floodPositions.forEach(function (fpos) {
+    var floodGroup = new THREE.Group();
+    var floodPole = outlinedMesh(new THREE.CylinderGeometry(0.06, 0.08, 5, 8), 0x555555, { metalness: 0.5 });
+    floodPole.position.y = 2.5; floodGroup.add(floodPole);
+    var floodHead = box(0.32, 0.2, 0.4, 0x333333, { metalness: 0.5, roughness: 0.4 });
+    floodHead.position.set(0, 4.95, 0.18); floodHead.rotation.x = -0.5; floodGroup.add(floodHead);
+    var floodLensMat = new THREE.MeshStandardMaterial({ color: 0xFFF3D0, emissive: 0xFFE9A8, emissiveIntensity: 0.05, flatShading: true });
+    var floodLens = new THREE.Mesh(new THREE.CircleGeometry(0.14, 10), floodLensMat);
+    floodLens.position.set(0, 4.8, 0.42); floodLens.rotation.x = -1.05; floodGroup.add(floodLens);
+    var floodLight = new THREE.PointLight(0xFFE9A8, 0, 10, 2);
+    floodLight.position.set(0, 4.7, 0.3);
+    floodGroup.add(floodLight);
+    floodGroup.position.set(fpos[0], 0, fpos[1]);
+    propsGroup.add(floodGroup);
+    groundBlob(fpos[0], fpos[1], 0.25, 0.25, 0.2);
+    floodLightMats.push(floodLensMat);
+    floodLights.push(floodLight);
+  });
+
+  // --- Rodent bait stations (fence line, weekly-checked biosecurity control points) ---
+  var baitPositions = [[-17, -9], [17, -9], [0, -17.5]];
+  baitPositions.forEach(function (bpos) {
+    var baitBox = box(0.3, 0.14, 0.16, 0x3d4a35, { roughness: 0.8, noShadow: true });
+    baitBox.position.set(bpos[0], 0.07, bpos[1]);
+    propsGroup.add(baitBox);
+  });
+
+  // --- Dedicated ammonia/air-quality sensor (litter height, rear third of the house) ---
+  var ammoniaBoxMesh = box(0.24, 0.34, 0.12, 0xEDEDED, { roughness: 0.6 });
+  ammoniaBoxMesh.position.set(2, 1.0, -5.7);
+  propsGroup.add(ammoniaBoxMesh);
+  var ammoniaLED = new THREE.Mesh(
+    new THREE.SphereGeometry(0.035, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xE8C97A, emissive: 0xE8C97A, emissiveIntensity: 0.9, flatShading: true })
+  );
+  ammoniaLED.position.set(2, 1.08, -5.62);
+  propsGroup.add(ammoniaLED);
+  sensorLEDs.push(ammoniaLED.material);
+  addGlow(2, 1.08, -5.62, 0xE8C97A, 0.3, 0.45);
+
+  // --- Vehicle wheel-spray disinfection arch (gate approach lane, ahead of the gatehouse) ---
+  var sprayArchGroup = new THREE.Group();
+  var archPostL = outlinedMesh(new THREE.CylinderGeometry(0.08, 0.09, 2.6, 8), 0xAAAAAA, { metalness: 0.55, roughness: 0.35 });
+  archPostL.position.set(-1.4, 1.3, 0); sprayArchGroup.add(archPostL);
+  var archPostR = outlinedMesh(new THREE.CylinderGeometry(0.08, 0.09, 2.6, 8), 0xAAAAAA, { metalness: 0.55, roughness: 0.35 });
+  archPostR.position.set(1.4, 1.3, 0); sprayArchGroup.add(archPostR);
+  var archBeam = box(3.0, 0.14, 0.14, 0x888888, { metalness: 0.5, roughness: 0.4 });
+  archBeam.position.set(0, 2.62, 0); sprayArchGroup.add(archBeam);
+  var nozzleMat = new THREE.MeshStandardMaterial({ color: 0x5C9E7C, metalness: 0.4, roughness: 0.4, flatShading: true });
+  [-1.1, -0.4, 0.4, 1.1].forEach(function (nx) {
+    var nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 6), nozzleMat);
+    nozzle.position.set(nx, 2.5, 0.1); nozzle.rotation.x = Math.PI * 0.65;
+    sprayArchGroup.add(nozzle);
+  });
+  [-1.4, 1.4].forEach(function (px) {
+    [0.5, 1.1].forEach(function (py) {
+      var sideNozzle = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 6), nozzleMat);
+      sideNozzle.position.set(px * 0.92, py, 0);
+      sideNozzle.rotation.z = px > 0 ? -Math.PI / 2 : Math.PI / 2;
+      sprayArchGroup.add(sideNozzle);
+    });
+  });
+  var archSign = box(0.5, 0.34, 0.04, 0xFBF3E4, { roughness: 0.6, noShadow: true });
+  archSign.position.set(-1.4, 1.9, 0.11); sprayArchGroup.add(archSign);
+  sprayArchGroup.position.set(6.8, 0, 16.3);
+  sprayArchGroup.rotation.y = -gateAngle + Math.PI / 2;
+  propsGroup.add(sprayArchGroup);
+  addGlow(6.8, 1.7, 16.3, 0xBFE3F0, 1.6, 0.1);
+  groundBlob(6.8, 16.3, 1.6, 0.5, 0.18);
+
+  // --- Mortality composting bin (rear fence line, downwind of the house) ---
+  var mortalityGroup = new THREE.Group();
+  var mortBinBody = box(1.1, 0.85, 0.9, 0x3d4a35, { roughness: 0.85 });
+  mortBinBody.position.y = 0.425; mortalityGroup.add(mortBinBody);
+  var mortBinLid = box(1.2, 0.08, 1.0, 0x2f3a29, { roughness: 0.8 });
+  mortBinLid.position.y = 0.89; mortalityGroup.add(mortBinLid);
+  var mortHandle = outlinedMesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), 0x555555, { metalness: 0.5 });
+  mortHandle.rotation.z = Math.PI / 2; mortHandle.position.set(0, 0.93, 0.3); mortalityGroup.add(mortHandle);
+  var mortSign = box(0.4, 0.24, 0.03, 0xFBF3E4, { roughness: 0.6, noShadow: true });
+  mortSign.position.set(0, 0.55, 0.46); mortalityGroup.add(mortSign);
+  mortalityGroup.position.set(-13, 0, -14.5);
+  propsGroup.add(mortalityGroup);
+  groundBlob(-13, -14.5, 0.85, 0.7, 0.2);
+
+  scene.add(propsGroup);
+
+  // ---------- Sky atmosphere: sun glow, drifting clouds, stars for dark mode ----------
+  var atmosphereGroup = new THREE.Group();
+  var sunGlowMat = new THREE.SpriteMaterial({ color: 0xFFE9B8, transparent: true, opacity: 0.55, depthWrite: false });
+  var sunGlow = new THREE.Sprite(sunGlowMat);
+  sunGlow.scale.set(14, 14, 1);
+  sunGlow.position.set(15, 25, 10).normalize().multiplyScalar(70).setY(28);
+  atmosphereGroup.add(sunGlow);
+
+  function cloudPuff() {
+    var group = new THREE.Group();
+    var puffCount = 3 + Math.floor(Math.random() * 3);
+    for (var pi = 0; pi < puffCount; pi++) {
+      var puff = new THREE.Mesh(
+        new THREE.SphereGeometry(1.2 + Math.random() * 0.8, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, fog: false })
+      );
+      puff.position.set(pi * 1.5 - puffCount * 0.75, Math.random() * 0.5, Math.random() * 0.6);
+      puff.scale.y = 0.55;
+      group.add(puff);
+    }
+    return group;
+  }
+  var clouds = [];
+  for (var cl = 0; cl < 6; cl++) {
+    var cloud = cloudPuff();
+    var cAngle = Math.random() * Math.PI * 2, cRad = 45 + Math.random() * 25;
+    cloud.position.set(Math.cos(cAngle) * cRad, 22 + Math.random() * 8, Math.sin(cAngle) * cRad);
+    cloud.scale.setScalar(1.4 + Math.random());
+    cloud.userData.angle = cAngle;
+    cloud.userData.radius = cRad;
+    cloud.userData.driftSpeed = 0.004 + Math.random() * 0.006;
+    atmosphereGroup.add(cloud);
+    clouds.push(cloud);
+  }
+
+  var starsGeo = new THREE.BufferGeometry();
+  var starCount = 400, starPos = new Float32Array(starCount * 3);
+  for (var si = 0; si < starCount; si++) {
+    var sAngle = Math.random() * Math.PI * 2, sRad = 60 + Math.random() * 20, sHeight = 15 + Math.random() * 45;
+    starPos[si * 3] = Math.cos(sAngle) * sRad;
+    starPos[si * 3 + 1] = sHeight;
+    starPos[si * 3 + 2] = Math.sin(sAngle) * sRad;
+  }
+  starsGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  var starsMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0 });
+  var stars = new THREE.Points(starsGeo, starsMat);
+  atmosphereGroup.add(stars);
+
+  scene.add(atmosphereGroup);
+
+  // ---------- Chickens ----------
+  var FLOCK_COLORS = [0xEDE0C8, 0xB8875A, 0x4a4038, 0xE8D4A8];
+  var COMB = 0xD4443A, BEAK = 0xE8A93A;
+  var bounds = { minX: -13, maxX: 13, minZ: -5, maxZ: 5 };
+
+  function makeChicken(colorHex, combColor) {
+    combColor = combColor || COMB;
+    var g = new THREE.Group();
+    var featherTex = featherTexture('#' + colorHex.toString(16).padStart(6, '0'), 'rgba(0,0,0,0.5)');
+    var body = outlinedMesh(new THREE.IcosahedronGeometry(0.32, 1), colorHex, { map: featherTex });
+    body.scale.set(0.85, 1, 1.15); body.position.set(0, 0.4, 0); g.add(body);
+
+    var tail = outlinedMesh(new THREE.ConeGeometry(0.22, 0.4, 5), colorHex, { noOutline: true, noShadow: true });
+    tail.scale.set(0.7, 0.9, 0.5); tail.position.set(0, 0.58, -0.34); tail.rotation.x = 0.9; g.add(tail);
+
+    var headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.62, 0.3);
+    var head = outlinedMesh(new THREE.IcosahedronGeometry(0.17, 1), colorHex);
+    headGroup.add(head);
+
+    // Eyes
+    var eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.3 });
+    var eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), eyeMat);
+    eyeL.position.set(-0.13, 0.03, 0.1); headGroup.add(eyeL);
+    var eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), eyeMat);
+    eyeR.position.set(0.13, 0.03, 0.1); headGroup.add(eyeR);
+
+    // Comb: a little row of bumps instead of one cone
+    [-0.05, 0, 0.06].forEach(function (cz, ci) {
+      var comb = outlinedMesh(new THREE.ConeGeometry(0.045, 0.1 + ci * 0.015, 4), combColor, { noOutline: true, noShadow: true });
+      comb.position.set(0, 0.16, cz); comb.rotation.x = -0.15;
+      headGroup.add(comb);
+    });
+
+    var beak = outlinedMesh(new THREE.ConeGeometry(0.06, 0.14, 4), BEAK, { noOutline: true, noShadow: true });
+    beak.position.set(0, -0.02, 0.19); beak.rotation.x = Math.PI / 2; headGroup.add(beak);
+    var wattle = outlinedMesh(new THREE.ConeGeometry(0.04, 0.09, 4), combColor, { noOutline: true, noShadow: true });
+    wattle.position.set(0, -0.12, 0.14); headGroup.add(wattle);
+    g.add(headGroup);
+
+    var wingL = outlinedMesh(new THREE.IcosahedronGeometry(0.2, 0), colorHex);
+    wingL.scale.set(0.5, 0.85, 0.9); wingL.position.set(-0.26, 0.42, -0.02); wingL.rotation.z = 0.2; g.add(wingL);
+    var wingR = outlinedMesh(new THREE.IcosahedronGeometry(0.2, 0), colorHex);
+    wingR.scale.set(0.5, 0.85, 0.9); wingR.position.set(0.26, 0.42, -0.02); wingR.rotation.z = -0.2; g.add(wingR);
+
+    function leg(x) {
+      var lg = new THREE.Group(); lg.position.set(x, 0.22, 0);
+      var shin = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6), new THREE.MeshStandardMaterial({ color: BEAK, flatShading: true }));
+      shin.position.set(0, -0.1, 0); shin.castShadow = true; lg.add(shin);
+      var foot = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 3), new THREE.MeshStandardMaterial({ color: BEAK, flatShading: true }));
+      foot.position.set(0, -0.2, 0.05); foot.rotation.x = Math.PI / 2; foot.castShadow = true; lg.add(foot);
+      return lg;
+    }
+    var legL = leg(-0.1), legR = leg(0.1);
+    g.add(legL); g.add(legR);
+
+    // Soft blob shadow beneath the bird so it feels grounded even mid-stride
+    var blob = new THREE.Mesh(
+      new THREE.CircleGeometry(0.32, 16),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16 })
+    );
+    blob.rotation.x = -Math.PI / 2; blob.position.y = 0.005;
+    g.add(blob);
+
+    return {
+      group: g, head: headGroup, legL: legL, legR: legR, eyeL: eyeL, eyeR: eyeR,
+      wingL: wingL, wingR: wingR, blinkT: Math.random() * 4, flutterT: 3 + Math.random() * 5
+    };
+  }
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  var chickens = [];
+  for (var c = 0; c < 20; c++) {
+    var combVariety = [0xD4443A, 0xC23830, 0xE05548];
+    var ch = makeChicken(FLOCK_COLORS[c % FLOCK_COLORS.length], combVariety[c % combVariety.length]);
+    var startX = rand(bounds.minX, bounds.maxX), startZ = rand(bounds.minZ, bounds.maxZ);
+    ch.pos = new THREE.Vector3(startX, 0, startZ);
+    ch.target = new THREE.Vector3(rand(bounds.minX, bounds.maxX), 0, rand(bounds.minZ, bounds.maxZ));
+    ch.speed = rand(0.5, 1.1);
+    ch.heading = 0;
+    ch.pauseTimer = rand(0, 3);
+    ch.isPaused = false;
+    ch.peckTimer = 0;
+    ch.seed = rand(0, Math.PI * 2);
+    ch.group.position.set(startX, 0.02, startZ);
+    scene.add(ch.group);
+    chickens.push(ch);
+  }
+
+  // A handful of smaller chicks clustered near the brooder heaters
+  var chickBounds = { minX: -11, maxX: -3, minZ: -1.8, maxZ: 1.8 };
+  for (var cc = 0; cc < 6; cc++) {
+    var chk = makeChicken(0xF4D35E);
+    chk.group.scale.setScalar(0.42);
+    var ccx = rand(chickBounds.minX, chickBounds.maxX), ccz = rand(chickBounds.minZ, chickBounds.maxZ);
+    chk.pos = new THREE.Vector3(ccx, 0, ccz);
+    chk.target = new THREE.Vector3(rand(chickBounds.minX, chickBounds.maxX), 0, rand(chickBounds.minZ, chickBounds.maxZ));
+    chk.speed = rand(0.25, 0.5);
+    chk.heading = 0; chk.pauseTimer = rand(0, 3); chk.isPaused = false; chk.peckTimer = 0; chk.seed = rand(0, Math.PI * 2);
+    chk.isChick = true;
+    chk.group.position.set(ccx, 0.02, ccz);
+    scene.add(chk.group);
+    chickens.push(chk);
+  }
+
+  function pickNewTarget(ch) {
+    if (ch.isChick) {
+      ch.target.set(rand(chickBounds.minX, chickBounds.maxX), 0, rand(chickBounds.minZ, chickBounds.maxZ));
+    } else {
+      ch.target.set(rand(bounds.minX, bounds.maxX), 0, rand(bounds.minZ, bounds.maxZ));
+    }
+  }
+
+  function updateChickens(dt, elapsed) {
+    chickens.forEach(function (ch) {
+      ch.blinkT -= dt;
+      if (ch.blinkT <= 0) {
+        ch.eyeL.scale.y = 0.15; ch.eyeR.scale.y = 0.15;
+        setTimeout((function (c) { return function () { c.eyeL.scale.y = 1; c.eyeR.scale.y = 1; }; })(ch), 90);
+        ch.blinkT = 2 + Math.random() * 4;
+      }
+
+      // Occasional wing flutter for a bit of extra life
+      ch.flutterT -= dt;
+      if (ch.flutterT <= 0) {
+        ch.flutterActive = 0.35;
+        ch.flutterT = 4 + Math.random() * 6;
+      }
+      if (ch.flutterActive > 0) {
+        ch.flutterActive -= dt;
+        var fl = Math.sin((0.35 - ch.flutterActive) * 40);
+        ch.wingL.rotation.z = 0.2 + fl * 0.5;
+        ch.wingR.rotation.z = -0.2 - fl * 0.5;
+      } else {
+        ch.wingL.rotation.z = 0.2; ch.wingR.rotation.z = -0.2;
+      }
+
+      if (ch.isPaused) {
+        ch.pauseTimer -= dt;
+        ch.peckTimer += dt;
+        ch.head.position.y = 0.62 + Math.sin(ch.peckTimer * 6) * 0.05 - 0.03;
+        if (ch.pauseTimer <= 0) { ch.isPaused = false; pickNewTarget(ch); }
+      } else {
+        var toTarget = new THREE.Vector3().subVectors(ch.target, ch.pos);
+        var dist = toTarget.length();
+        if (dist < 0.3) {
+          ch.isPaused = true; ch.pauseTimer = 1 + Math.random() * 3;
+        } else {
+          toTarget.normalize();
+          var desired = Math.atan2(toTarget.x, toTarget.z);
+          var diff = desired - ch.heading;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          ch.heading += diff * Math.min(1, dt * 3);
+          var step = ch.speed * dt;
+          ch.pos.x += Math.sin(ch.heading) * step;
+          ch.pos.z += Math.cos(ch.heading) * step;
+          ch.pos.x = Math.max(bounds.minX, Math.min(bounds.maxX, ch.pos.x));
+          ch.pos.z = Math.max(bounds.minZ, Math.min(bounds.maxZ, ch.pos.z));
+
+          var walkT = elapsed * 6 * ch.speed + ch.seed;
+          ch.group.position.y = 0.02 + Math.abs(Math.sin(walkT * 2)) * 0.05;
+          ch.legL.rotation.x = Math.sin(walkT * 2) * 0.5;
+          ch.legR.rotation.x = -Math.sin(walkT * 2) * 0.5;
+          ch.head.position.y = 0.62 + Math.sin(walkT * 4) * 0.02;
+        }
+      }
+      ch.group.position.x = ch.pos.x;
+      ch.group.position.z = ch.pos.z;
+      ch.group.rotation.y = ch.heading;
+    });
+  }
+
+  // ---------- Human workers ----------
+  function makeWorker(shirtColor, skinColor, hasClipboard) {
+    var g = new THREE.Group();
+
+    function leg(x) {
+      var lg = new THREE.Group(); lg.position.set(x, 0.62, 0);
+      var thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0x33475A, flatShading: true }));
+      thigh.position.y = -0.25; thigh.castShadow = true; lg.add(thigh);
+      var boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.24), new THREE.MeshStandardMaterial({ color: 0x222222, flatShading: true }));
+      boot.position.set(0, -0.55, 0.04); boot.castShadow = true; lg.add(boot);
+      return lg;
+    }
+    var legL = leg(-0.11), legR = leg(0.11);
+    g.add(legL); g.add(legR);
+
+    var torso = outlinedMesh(new THREE.CylinderGeometry(0.23, 0.27, 0.58, 8), shirtColor, { roughness: 0.8 });
+    torso.position.set(0, 1.2, 0); g.add(torso);
+
+    var vestStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.28, 0.09, 8),
+      new THREE.MeshStandardMaterial({ color: 0xE8C97A, emissive: 0xE8C97A, emissiveIntensity: 0.2, flatShading: true }));
+    vestStripe.position.set(0, 1.15, 0); g.add(vestStripe);
+
+    // Small ID badge on the chest for a lived-in detail
+    var badge = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.13),
+      new THREE.MeshStandardMaterial({ color: 0xFBF3E4, roughness: 0.6 }));
+    badge.position.set(0.14, 1.35, 0.235); g.add(badge);
+
+    // Head sits in its own group so it can turn independently during idle moments
+    var headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.65, 0);
+    var head = outlinedMesh(new THREE.SphereGeometry(0.165, 10, 10), skinColor, { roughness: 0.6 });
+    headGroup.add(head);
+    var cap = outlinedMesh(new THREE.CylinderGeometry(0.175, 0.185, 0.11, 10), 0x2E5A8A, { roughness: 0.7 });
+    cap.position.set(0, 0.14, 0); headGroup.add(cap);
+    g.add(headGroup);
+
+    function arm(x) {
+      var a = new THREE.Group(); a.position.set(x, 1.4, 0);
+      var upper = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.46, 8), new THREE.MeshStandardMaterial({ color: shirtColor, flatShading: true }));
+      upper.position.y = -0.23; upper.castShadow = true; a.add(upper);
+      var hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshStandardMaterial({ color: skinColor, flatShading: true }));
+      hand.position.y = -0.47; a.add(hand);
+      return a;
+    }
+    var armL = arm(-0.29), armR = arm(0.29);
+    g.add(armL); g.add(armR);
+
+    // One worker carries a clipboard for biosecurity/inspection rounds
+    if (hasClipboard) {
+      var clipboard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.02),
+        new THREE.MeshStandardMaterial({ color: 0x6b4a30, roughness: 0.8 }));
+      clipboard.position.set(0, -0.34, 0.09); clipboard.rotation.x = -0.3;
+      armL.add(clipboard);
+      var clipSheet = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0xF5F0EB, roughness: 0.9 }));
+      clipSheet.position.set(0, 0, 0.012);
+      clipboard.add(clipSheet);
+    }
+
+    var blob = new THREE.Mesh(
+      new THREE.CircleGeometry(0.34, 16),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18 })
+    );
+    blob.rotation.x = -Math.PI / 2; blob.position.y = 0.005;
+    g.add(blob);
+
+    // Floating task label - shows what the worker is currently doing, fades in while paused
+    var labelSprite = makeTaskLabel('');
+    labelSprite.position.set(0, 2.15, 0);
+    labelSprite.material.opacity = 0;
+    g.add(labelSprite);
+
+    return {
+      group: g, legL: legL, legR: legR, armL: armL, armR: armR,
+      torso: torso, label: labelSprite, labelText: '',
+      head: headGroup, lookT: 3 + Math.random() * 4
+    };
+  }
+
+  // Builds (or rebuilds) the canvas texture for a worker's floating task label.
+  function makeTaskLabel(text) {
+    var w = 256, h = 64;
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    function paint(t) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = '600 26px -apple-system, system-ui, sans-serif';
+      var metrics = ctx.measureText(t);
+      var padX = 18, boxW = Math.min(w, metrics.width + padX * 2), boxH = 40;
+      var bx = (w - boxW) / 2, by = (h - boxH) / 2;
+      ctx.fillStyle = 'rgba(20,16,10,0.78)';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(bx, by, boxW, boxH, 10) : ctx.rect(bx, by, boxW, boxH);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(232,201,122,0.65)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#FBF3E4';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(t, w / 2, by + boxH / 2 + 1);
+    }
+    paint(text);
+    var tex = new THREE.CanvasTexture(c);
+    var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    var sprite = new THREE.Sprite(mat);
+    sprite.scale.set(1.7, 0.42, 1);
+    sprite.renderOrder = 10;
+    sprite.userData.canvas = c;
+    sprite.userData.ctx = ctx;
+    sprite.userData.repaint = paint;
+    return sprite;
+  }
+
+  var WORKER_SKINS = [0xC8946A, 0x8B5A3C];
+  var WORKER_SHIRTS = [0x4A6B5A, 0x5A5040];
+  // Every waypoint is now a real job, not just a place to stand. Positions still sit
+  // outside the building footprint (x: -15..15, z: -6..6) so workers never wander into
+  // the livestock area - they only ever visit and work at exterior yard features.
+  // anim: 'bend' = crouch/inspect a gauge or reading, 'log' = raise clipboard and write,
+  // 'point' = look up/gesture at equipment, 'idle' = stand and look around.
+  var workerRoutes = [
+    [
+      { pos: [-18, 3], action: 'Checking feed silo level', anim: 'bend', dwell: [3, 4.2] },
+      { pos: [-18, 9], action: 'Inspecting perimeter fence', anim: 'point', dwell: [2.2, 3] },
+      { pos: [11, 15], action: 'Logging entry at the gatehouse', anim: 'log', dwell: [3, 4] },
+      { pos: [11, 9], action: 'Checking disinfectant station', anim: 'bend', dwell: [2.6, 3.4] },
+      { pos: [11, 6.6], action: 'Reviewing the biosecurity log', anim: 'log', dwell: [3, 4] },
+      { pos: [11, 9], action: 'Continuing the rounds', anim: 'idle', dwell: [1.4, 2] },
+      { pos: [17.4, 1], action: 'Reviewing CCTV footage', anim: 'point', dwell: [2.6, 3.4] },
+      { pos: [17.4, 7], action: 'Recording the weighbridge reading', anim: 'log', dwell: [3, 4] }
+    ],
+    [
+      { pos: [17.4, 1], action: 'Restocking the personnel room', anim: 'bend', dwell: [2.6, 3.6] },
+      { pos: [17.4, 7], action: 'Greeting the delivery truck', anim: 'point', dwell: [2.6, 3.4] },
+      { pos: [11, 9], action: 'Refilling the foot-dip solution', anim: 'bend', dwell: [3, 4] },
+      { pos: [11, 6.6], action: 'Wiping down the entrance', anim: 'idle', dwell: [2, 2.8] },
+      { pos: [11, 9], action: 'Continuing the rounds', anim: 'idle', dwell: [1.4, 2] },
+      { pos: [11, 15], action: 'Checking the gate barrier arm', anim: 'point', dwell: [2.4, 3.2] },
+      { pos: [-18, 9], action: 'Inspecting the fence line', anim: 'point', dwell: [2.4, 3.2] },
+      { pos: [-18, 3], action: 'Assisting at the feed silo', anim: 'bend', dwell: [3, 4] }
+    ]
+  ];
+  var workers = [];
+  var workersEq = EQUIPMENT.filter(function (e) { return e.id === 'workers'; })[0];
+  for (var wi = 0; wi < 2; wi++) {
+    var wk = makeWorker(WORKER_SHIRTS[wi], WORKER_SKINS[wi], wi === 0);
+    wk.group.userData.eq = workersEq;
+    wk.route = workerRoutes[wi];
+    wk.routeIdx = 0;
+    var wstart = wk.route[0].pos;
+    wk.pos = new THREE.Vector3(wstart[0], 0, wstart[1]);
+    wk.heading = 0;
+    wk.speed = rand(0.9, 1.15);
+    wk.seed = rand(0, Math.PI * 2);
+    wk.pauseTimer = rand(0.5, 1.5);
+    wk.isPaused = false;
+    wk.taskShown = false;
+    wk.group.position.set(wstart[0], 0, wstart[1]);
+    scene.add(wk.group);
+    workers.push(wk);
+  }
+
+  function updateWorkers(dt, elapsed) {
+    workers.forEach(function (wk) {
+      if (wk.isPaused) {
+        wk.pauseTimer -= dt;
+        var stop = wk.route[wk.routeIdx];
+
+        // Reveal the task label once the worker has settled into the task.
+        if (!wk.taskShown) {
+          wk.taskShown = true;
+          if (wk.labelText !== stop.action) {
+            wk.labelText = stop.action;
+            wk.label.userData.repaint(stop.action);
+            wk.label.material.map.needsUpdate = true;
+          }
+        }
+        wk.label.material.opacity = Math.min(1, wk.label.material.opacity + dt * 2.2);
+        // Fade the label out just before the worker moves on again.
+        if (wk.pauseTimer < 0.5) wk.label.material.opacity = Math.max(0, wk.pauseTimer / 0.5);
+
+        // Task-specific micro-animation so each stop reads as real work, not idling.
+        if (stop.anim === 'bend') {
+          wk.torso.rotation.x += (0.55 - wk.torso.rotation.x) * Math.min(1, dt * 4);
+          wk.head.rotation.x = 0.2;
+          wk.armR.rotation.x += (-0.9 - wk.armR.rotation.x) * Math.min(1, dt * 4);
+        } else if (stop.anim === 'log') {
+          wk.torso.rotation.x += (0.12 - wk.torso.rotation.x) * Math.min(1, dt * 4);
+          wk.head.rotation.x = 0.12;
+          wk.armL.rotation.x += (-1.15 - wk.armL.rotation.x) * Math.min(1, dt * 4);
+          wk.armR.rotation.x += (-1.15 - wk.armR.rotation.x) * Math.min(1, dt * 4);
+          wk.armR.rotation.z = Math.sin(elapsed * 6) * 0.12; // writing motion
+        } else if (stop.anim === 'point') {
+          wk.torso.rotation.x += (0 - wk.torso.rotation.x) * Math.min(1, dt * 4);
+          wk.armR.rotation.x += (-1.3 - wk.armR.rotation.x) * Math.min(1, dt * 4);
+          wk.head.rotation.y = Math.sin(elapsed * 0.9) * 0.3;
+        } else {
+          wk.torso.rotation.x += (0 - wk.torso.rotation.x) * Math.min(1, dt * 4);
+          wk.armR.rotation.x += (0 - wk.armR.rotation.x) * Math.min(1, dt * 4);
+          wk.head.rotation.y = Math.sin(elapsed * 0.7 + wk.lookT) * 0.55;
+        }
+
+        if (wk.pauseTimer <= 0) {
+          wk.isPaused = false;
+          wk.taskShown = false;
+          wk.torso.rotation.x = 0; wk.armR.rotation.z = 0;
+          wk.routeIdx = (wk.routeIdx + 1) % wk.route.length;
+        }
+        return;
+      }
+      wk.head.rotation.y += (0 - wk.head.rotation.y) * Math.min(1, dt * 3);
+      wk.head.rotation.x += (0 - wk.head.rotation.x) * Math.min(1, dt * 3);
+      var wp = wk.route[wk.routeIdx].pos;
+      var target = new THREE.Vector3(wp[0], 0, wp[1]);
+      var toTarget = new THREE.Vector3().subVectors(target, wk.pos);
+      var dist = toTarget.length();
+      if (dist < 0.35) {
+        var stopNext = wk.route[wk.routeIdx];
+        wk.isPaused = true;
+        wk.pauseTimer = rand(stopNext.dwell[0], stopNext.dwell[1]);
+      } else {
+        toTarget.normalize();
+        var desired = Math.atan2(toTarget.x, toTarget.z);
+        var diff = desired - wk.heading;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        wk.heading += diff * Math.min(1, dt * 3);
+        var step = wk.speed * dt;
+        wk.pos.x += Math.sin(wk.heading) * step;
+        wk.pos.z += Math.cos(wk.heading) * step;
+
+        var walkT = elapsed * 5 * wk.speed + wk.seed;
+        wk.legL.rotation.x = Math.sin(walkT * 2) * 0.5;
+        wk.legR.rotation.x = -Math.sin(walkT * 2) * 0.5;
+        wk.armL.rotation.x = -Math.sin(walkT * 2) * 0.35;
+        wk.armR.rotation.x = Math.sin(walkT * 2) * 0.35;
+      }
+      wk.group.position.x = wk.pos.x;
+      wk.group.position.z = wk.pos.z;
+      wk.group.rotation.y = wk.heading;
+    });
+  }
+
+  // ---------- Hotspots ----------
+  var hotspotGroup = new THREE.Group();
+  var hotspotMeshes = [];
+  EQUIPMENT.forEach(function (eq) {
+    if (eq.id === 'workers') return; // represented by animated figures
+    var hue = new THREE.Color(eq.color);
+    var mat = new THREE.MeshStandardMaterial({
+      color: hue, emissive: hue, emissiveIntensity: 0.55,
+      flatShading: true, transparent: true, opacity: 0.92,
+      roughness: 0.35, metalness: 0.15
+    });
+    var m = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), mat);
+    m.position.set(eq.pos[0], eq.pos[1], eq.pos[2]);
+    m.userData.eq = eq;
+    m.userData.baseY = eq.pos[1];
+    hotspotGroup.add(m);
+    hotspotMeshes.push(m);
+
+    // soft halo sprite beneath each hotspot for a premium glow
+    var haloMat = new THREE.SpriteMaterial({ color: hue, transparent: true, opacity: 0.35, depthWrite: false });
+    var halo = new THREE.Sprite(haloMat);
+    halo.scale.set(0.38, 0.38, 0.38);
+    halo.position.copy(m.position);
+    halo.userData.baseOpacity = 0.35;
+    hotspotGroup.add(halo);
+    glowSprites.push(halo);
+  });
+  scene.add(hotspotGroup);
+
+  // ---------- Info panel ----------
+  var panel = document.getElementById('info-panel');
+  var pCat = document.getElementById('p-cat');
+  var pName = document.getElementById('p-name');
+  var pDesc = document.getElementById('p-desc');
+  var pSpecs = document.getElementById('p-specs');
+
+  function showInfo(eq) {
+    pCat.textContent = eq.category;
+    pCat.style.background = eq.color;
+    pName.textContent = eq.name;
+    pDesc.textContent = eq.desc;
+    pSpecs.innerHTML = '';
+    eq.specs.forEach(function (s) {
+      var d = document.createElement('div');
+      d.className = 'spec';
+      d.innerHTML = '<div class="l">' + s[0] + '</div><div class="v">' + s[1] + '</div>';
+      pSpecs.appendChild(d);
+    });
+    panel.classList.add('open');
+    autoRotate = false;
+    document.getElementById('btn-rotate').classList.remove('active');
+  }
+  document.getElementById('close-panel').addEventListener('click', function () {
+    panel.classList.remove('open');
+  });
+
+  // ---------- Interaction: orbit + pinch + tap ----------
+  var autoRotate = true;
+  var isDragging = false, lastX = 0, lastY = 0, moved = false;
+  var pinchStartDist = 0, pinchStartCamDist = 0;
+  var raycaster = new THREE.Raycaster();
+  var pointerNdc = new THREE.Vector2();
+
+  // Smoothing: zoom always eases toward a target distance, and orbit drag
+  // carries a bit of inertia after release, instead of snapping instantly.
+  var camDistTarget = camDist;
+  var rotVelTheta = 0, rotVelPhi = 0;
+
+  function pointerDown(x, y) {
+    isDragging = true; lastX = x; lastY = y; moved = false;
+    rotVelTheta = 0; rotVelPhi = 0;
+  }
+  function pointerMove(x, y) {
+    if (!isDragging) return;
+    var dx = x - lastX, dy = y - lastY;
+    if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    var dTheta = -dx * 0.005;
+    var newPhi = Math.max(0.15, Math.min(Math.PI / 2 - 0.05, camPhi - dy * 0.005));
+    var dPhi = newPhi - camPhi;
+    camTheta += dTheta;
+    camPhi = newPhi;
+    rotVelTheta = dTheta;
+    rotVelPhi = dPhi;
+    lastX = x; lastY = y;
+    updateCamera();
+  }
+  function pointerUp(x, y) {
+    isDragging = false;
+    if (!moved) handleTap(x, y);
+  }
+
+  function handleTap(x, y) {
+    pointerNdc.x = (x / window.innerWidth) * 2 - 1;
+    pointerNdc.y = -(y / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, camera);
+    var hits = raycaster.intersectObjects(hotspotMeshes.concat(workers.map(function(w){return w.group;})), true);
+    if (hits.length) {
+      var obj = hits[0].object;
+      while (obj && !obj.userData.eq && obj.parent) obj = obj.parent;
+      var eq = obj && obj.userData.eq;
+      if (!eq) return;
+      showInfo(eq);
+      var dot = document.getElementById('tap-dot');
+      dot.style.left = x + 'px'; dot.style.top = y + 'px';
+      dot.style.display = 'block';
+      setTimeout(function () { dot.style.display = 'none'; }, 250);
+    }
+  }
+
+  var dom = renderer.domElement;
+  dom.addEventListener('mousedown', function (e) { pointerDown(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', function (e) { pointerMove(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', function (e) { pointerUp(e.clientX, e.clientY); });
+
+  dom.addEventListener('touchstart', function (e) {
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    if (e.touches.length === 1) {
+      pointerDown(e.touches[0].clientX, e.touches[0].clientY);
+    } else if (e.touches.length === 2) {
+      isDragging = false;
+      pinchStartDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      pinchStartCamDist = camDist;
+    }
+  }, { passive: false });
+
+  dom.addEventListener('touchmove', function (e) {
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    if (e.touches.length === 1) {
+      pointerMove(e.touches[0].clientX, e.touches[0].clientY);
+    } else if (e.touches.length === 2) {
+      var d = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      var scale = pinchStartDist / Math.max(d, 1);
+      camDistTarget = Math.max(2, Math.min(60, pinchStartCamDist * scale));
+    }
+  }, { passive: false });
+
+  dom.addEventListener('touchend', function (e) {
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    var t = e.changedTouches[0];
+    if (t) pointerUp(t.clientX, t.clientY);
+  }, { passive: false });
+
+  dom.addEventListener('touchcancel', function () {
+    isDragging = false;
+  }, { passive: true });
+
+  dom.addEventListener('wheel', function (e) {
+    camDistTarget = Math.max(2, Math.min(60, camDistTarget + e.deltaY * 0.02));
+  }, { passive: true });
+
+  // ---------- Toolbar ----------
+  var btnRotate = document.getElementById('btn-rotate');
+  var btnDark = document.getElementById('btn-dark');
+  var btnWire = document.getElementById('btn-wire');
+  var btnReset = document.getElementById('btn-reset');
+
+  btnRotate.addEventListener('click', function () {
+    autoRotate = !autoRotate;
+    btnRotate.classList.toggle('active', autoRotate);
+  });
+
+  btnDark.addEventListener('click', function () {
+    isDark = !isDark;
+    btnDark.classList.toggle('active', isDark);
+
+    var fromAmbient = ambient.intensity, toAmbient = isDark ? 0.25 : 0.45;
+    var fromSun = sun.intensity, toSun = isDark ? 0.15 : 1.1;
+    var fromHemi = hemi.intensity, toHemi = isDark ? 0.12 : 0.25;
+    var fromFog = scene.fog.color.clone();
+    var toFog = new THREE.Color(isDark ? 0x050505 : 0xF5F0EB);
+    var fromSunGlow = sunGlowMat.opacity, toSunGlow = isDark ? 0 : 0.55;
+    var fromCloud = clouds.length ? clouds[0].children[0].material.opacity : 0.55;
+    var toCloud = isDark ? 0.12 : 0.55;
+    var fromFlood = floodLights.length ? floodLights[0].intensity : 0;
+    var toFlood = isDark ? 1.6 : 0;
+    var fromFloodEm = floodLightMats.length ? floodLightMats[0].emissiveIntensity : 0.05;
+    var toFloodEm = isDark ? 1.4 : 0.05;
+    var swapped = false;
+
+    var duration = 900, startT = performance.now();
+    function tick(now) {
+      var p = Math.min(1, (now - startT) / duration);
+      var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; // easeInOutQuad
+
+      ambient.intensity = fromAmbient + (toAmbient - fromAmbient) * e;
+      sun.intensity = fromSun + (toSun - fromSun) * e;
+      hemi.intensity = fromHemi + (toHemi - fromHemi) * e;
+      scene.fog.color.copy(fromFog).lerp(toFog, e);
+      sunGlowMat.opacity = fromSunGlow + (toSunGlow - fromSunGlow) * e;
+      skyDomeMat.opacity = isDark ? e : 1 - e;
+      clouds.forEach(function (cloud) {
+        cloud.children.forEach(function (puff) { puff.material.opacity = fromCloud + (toCloud - fromCloud) * e; });
+      });
+      var floodI = fromFlood + (toFlood - fromFlood) * e;
+      var floodEmI = fromFloodEm + (toFloodEm - fromFloodEm) * e;
+      floodLights.forEach(function (fl) { fl.intensity = floodI; });
+      floodLightMats.forEach(function (fm) { fm.emissiveIntensity = floodEmI; });
+
+      // Swap texture maps once we're fully behind the fade, so the discrete change is invisible
+      if (!swapped && p >= 0.5) {
+        swapped = true;
+        wallL.material.map = wallR.material.map = wallB.material.map = wallF.material.map = isDark ? woodTexDark : woodTexLight;
+        roofL.material.map = roofR.material.map = isDark ? metalTexDark : metalTexLight;
+        wallL.material.needsUpdate = wallR.material.needsUpdate = wallB.material.needsUpdate = wallF.material.needsUpdate = true;
+        roofL.material.needsUpdate = roofR.material.needsUpdate = true;
+      }
+
+      if (p < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        scene.background = isDark ? skyDark : skyLight;
+        skyDomeMat.opacity = 0;
+      }
+    }
+    requestAnimationFrame(tick);
+  });
+
+  var wireOn = false;
+  btnWire.addEventListener('click', function () {
+    wireOn = !wireOn;
+    btnWire.classList.toggle('active', wireOn);
+    scene.traverse(function (obj) {
+      if (obj.isMesh && obj.material && obj.material.wireframe !== undefined) {
+        obj.material.wireframe = wireOn;
+      }
+    });
+  });
+
+  btnReset.addEventListener('click', function () {
+    camDist = 34; camDistTarget = 34; camTheta = Math.PI * 0.28; camPhi = Math.PI * 0.34;
+    rotVelTheta = 0; rotVelPhi = 0;
+    camTarget.set(0, 2.5, 0);
+    updateCamera();
+    panel.classList.remove('open');
+    autoRotate = true;
+    btnRotate.classList.add('active');
+  });
+
+  // ---------- Jump-to navigator ----------
+  var NAV_CATEGORIES = [
+    { label: 'Livestock', icon: '\uD83D\uDC14', color: '#B24A3A', ids: ['chickens'], focus: 'chickens', dist: 2.4, phi: 0.42, live: true },
+    { label: 'Feeding', icon: '\uD83C\uDF3E', color: '#D4A017', ids: ['feed-silo', 'feed-augers', 'pan-feeders'], focus: 'pan-feeders', dist: 2.8, phi: 0.4 },
+    { label: 'Water', icon: '\uD83D\uDCA7', color: '#4A90A4', ids: ['water-tower', 'water-lines', 'nipple-drinkers'], focus: 'nipple-drinkers', dist: 2.4, phi: 0.42 },
+    { label: 'Climate', icon: '\uD83C\uDF2C\uFE0F', color: '#4A90E2', ids: ['exhaust-fans', 'cooling-pads', 'inlet-vents', 'circulation-fans'], focus: 'exhaust-fans', dist: 4, phi: 0.36 },
+    { label: 'Heating', icon: '\uD83D\uDD25', color: '#D4574A', ids: ['brooders', 'radiant-tubes'], focus: 'brooders', dist: 3.6, phi: 0.38 },
+    { label: 'Egg Collection', icon: '\uD83E\uDD5A', color: '#8B6914', ids: ['nest-boxes', 'egg-belts', 'egg-packing'], focus: 'nest-boxes', dist: 3.6, phi: 0.38 },
+    { label: 'Biosecurity', icon: '\uD83D\uDEE1\uFE0F', color: '#5C9E7C', ids: ['disinfectant-station', 'cctv-camera', 'wheel-spray-arch'], focus: 'disinfectant-station', dist: 3.2, phi: 0.4 },
+    { label: 'Monitoring', icon: '\uD83D\uDCF6', color: '#8FBF8B', ids: ['sensors', 'controller', 'ammonia-sensor'], focus: 'controller', dist: 2.8, phi: 0.4 },
+    { label: 'Site & Security', icon: '\uD83D\uDEA7', color: '#5C9E7C', ids: ['gatehouse', 'security-lights', 'bait-stations', 'solar-panels', 'wind-sock', 'propane-tank', 'flagpole', 'mortality-bin'], focus: 'gatehouse', dist: 4.2, phi: 0.4 }
+  ];
+
+  var navRoot = document.getElementById('navigator');
+  var navFab = document.getElementById('nav-fab');
+  var navList = document.getElementById('nav-list');
+
+  NAV_CATEGORIES.forEach(function (cat) {
+    var pill = document.createElement('button');
+    pill.className = 'nav-pill';
+    pill.innerHTML = '<span class="dot" style="background:' + cat.color + '">' + cat.icon + '</span><span>' + cat.label + '</span>';
+    pill.addEventListener('click', function (e) {
+      e.stopPropagation();
+      flyToCategory(cat);
+      navRoot.classList.remove('open');
+    });
+    navList.appendChild(pill);
+  });
+
+  navFab.addEventListener('click', function (e) {
+    e.stopPropagation();
+    navRoot.classList.toggle('open');
+  });
+
+  // Picks a real, currently-alive hen (not one of the small chicks) to zoom in on.
+  function pickHen() {
+    var hens = chickens.filter(function (ch) { return !ch.isChick; });
+    return hens.length ? hens[Math.floor(Math.random() * hens.length)] : chickens[0];
+  }
+
+  // Smoothly animate the orbit camera (theta/phi/distance/target) in tight on one representative item.
+  var camAnimHandle = null;
+  function flyToCategory(cat) {
+    var toTarget;
+    if (cat.live) {
+      // Livestock: zoom right in on one real, currently-wandering hen instead of an empty average point.
+      var hen = pickHen();
+      toTarget = new THREE.Vector3(hen.group.position.x, 0.32, hen.group.position.z);
+    } else {
+      var eq = EQUIPMENT.filter(function (e) { return e.id === cat.focus; })[0];
+      if (!eq) return;
+      toTarget = new THREE.Vector3(eq.pos[0], eq.pos[1], eq.pos[2]);
+    }
+
+    var targetDist = cat.dist || 4;
+    var targetTheta = camTheta + (((Math.atan2(toTarget.x - camTarget.x, toTarget.z - camTarget.z) - camTheta + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    var targetPhi = (cat.phi || 0.36) * Math.PI;
+
+    autoRotate = false;
+    document.getElementById('btn-rotate').classList.remove('active');
+    isDragging = false; rotVelTheta = 0; rotVelPhi = 0;
+    panel.classList.remove('open');
+
+    var fromTarget = camTarget.clone();
+    var fromTheta = camTheta, fromPhi = camPhi, fromDist = camDist;
+    var duration = 1100, startT = performance.now();
+
+    if (camAnimHandle) cancelAnimationFrame(camAnimHandle);
+    function tick(now) {
+      var p = Math.min(1, (now - startT) / duration);
+      var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; // easeInOutQuad
+
+      camTarget.lerpVectors(fromTarget, toTarget, e);
+      camTheta = fromTheta + (targetTheta - fromTheta) * e;
+      camPhi = fromPhi + (targetPhi - fromPhi) * e;
+      camDist = fromDist + (targetDist - fromDist) * e;
+      camDistTarget = camDist;
+      updateCamera();
+
+      if (p < 1) {
+        camAnimHandle = requestAnimationFrame(tick);
+      } else {
+        camAnimHandle = null;
+        var primary = EQUIPMENT.filter(function (eq) { return eq.id === (cat.focus || cat.ids[0]); })[0];
+        showInfo(primary);
+      }
+    }
+    camAnimHandle = requestAnimationFrame(tick);
+  }
+
+  // Tapping anywhere outside the navigator closes it.
+  document.addEventListener('click', function (e) {
+    if (navRoot.classList.contains('open') && !navRoot.contains(e.target)) {
+      navRoot.classList.remove('open');
+    }
+  });
+
+  // ---------- Realism finishing pass ----------
+  // Build a soft outdoor environment map (sky above, ground below) so metal and glossy
+  // surfaces pick up believable reflections instead of looking like flat-shaded paint.
+  var envCanvas = makeCanvas(8, 256);
+  (function () {
+    var ctx = envCanvas.ctx, w = 8, h = 256;
+    var grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#bfe3f0');
+    grad.addColorStop(0.45, '#eaf3ef');
+    grad.addColorStop(0.5, '#dcd6c8');
+    grad.addColorStop(1, '#8a9a6a');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+  })();
+  var envEquirect = new THREE.CanvasTexture(envCanvas.c);
+  envEquirect.mapping = THREE.EquirectangularReflectionMapping;
+  var pmremGen = new THREE.PMREMGenerator(renderer);
+  pmremGen.compileEquirectangularShader();
+  var envRT = pmremGen.fromEquirectangular(envEquirect);
+  pmremGen.dispose();
+
+  var maxAniso = renderer.capabilities.getMaxAnisotropy();
+  scene.traverse(function (obj) {
+    if (!obj.isMesh || !obj.material) return;
+    var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach(function (m) {
+      ['map', 'normalMap', 'roughnessMap', 'metalnessMap'].forEach(function (k) {
+        if (m[k]) m[k].anisotropy = maxAniso;
+      });
+      // Anything already fairly metallic, or wearing the galvanized-metal texture, gets real reflections.
+      var isMetalLook = m.map === metalTexLight || m.map === metalTexDark || (m.metalness && m.metalness >= 0.3);
+      if (isMetalLook) {
+        m.envMap = envRT.texture;
+        m.envMapIntensity = 0.85;
+        m.metalness = Math.max(m.metalness, 0.45);
+        m.roughness = Math.min(m.roughness, 0.45);
+        m.needsUpdate = true;
+      }
+    });
+  });
+  scene.environment = envRT.texture;
+
+  // ---------- Resize ----------
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (composer) {
+      composer.setSize(window.innerWidth, window.innerHeight);
+      if (bloomPass) bloomPass.setSize(window.innerWidth, window.innerHeight);
+    }
+  });
+
+  // ---------- Loading ----------
+  (function () {
+    var loadingEl = document.getElementById('loading');
+    var barFill = document.getElementById('load-bar');
+    var pctLabel = document.getElementById('load-pct');
+    var enterBtn = document.getElementById('enter-btn');
+    var duration = 1800, startT = performance.now(), done = false;
+
+    function dismiss() {
+      loadingEl.style.opacity = '0';
+      loadingEl.style.pointerEvents = 'none';
+      setTimeout(function () { loadingEl.style.display = 'none'; }, 500);
+    }
+
+    function tick(now) {
+      var p = Math.min(1, (now - startT) / duration);
+      var pct = Math.floor(p * 100);
+      barFill.style.width = pct + '%';
+      pctLabel.textContent = pct + '%';
+      if (p >= 1 && !done) {
+        done = true;
+        enterBtn.classList.add('show');
+      }
+      if (!done) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    enterBtn.addEventListener('click', dismiss);
+  })();
+
+  // fade the bottom hint after a while
+  setTimeout(function () {
+    document.getElementById('bottom-hint').style.opacity = '0';
+  }, 6000);
+  setTimeout(function () {
+    document.getElementById('nav-hint').style.opacity = '0';
+  }, 5000);
+  navFab.addEventListener('click', function () {
+    document.getElementById('nav-hint').style.opacity = '0';
+  });
+
+  // ---------- Animation loop ----------
+  var clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.1);
+    var elapsed = clock.elapsedTime;
+
+    var camChanged = false;
+
+    if (autoRotate && !isDragging) {
+      camTheta += dt * 0.15;
+      camChanged = true;
+    }
+
+    // Orbit inertia: after a drag release, keep coasting briefly and ease out.
+    if (!isDragging && (Math.abs(rotVelTheta) > 0.00005 || Math.abs(rotVelPhi) > 0.00005)) {
+      camTheta += rotVelTheta;
+      camPhi = Math.max(0.15, Math.min(Math.PI / 2 - 0.05, camPhi + rotVelPhi));
+      rotVelTheta *= 0.9;
+      rotVelPhi *= 0.9;
+      camChanged = true;
+    }
+
+    // Zoom always eases smoothly toward its target instead of snapping.
+    if (Math.abs(camDistTarget - camDist) > 0.001) {
+      camDist += (camDistTarget - camDist) * Math.min(1, dt * 8);
+      camChanged = true;
+    }
+
+    if (camChanged) updateCamera();
+
+    updateChickens(dt, elapsed);
+    updateWorkers(dt, elapsed);
+
+    fanBlades.forEach(function (fb, i) { fb.rotation.z += dt * (6 + i * 0.5); });
+    ceilingFanBlades.forEach(function (fb, i) { fb.rotation.y += dt * (3.5 + i * 0.4); });
+
+    sensorLEDs.forEach(function (mat, i) {
+      mat.emissiveIntensity = 0.4 + Math.abs(Math.sin(elapsed * 2 + i * 2)) * 0.7;
+    });
+
+    heaterGlows.forEach(function (mat, i) {
+      mat.emissiveIntensity = (mat.emissiveIntensity > 0.6 ? 0.55 : 0.35) + Math.sin(elapsed * 8 + i) * 0.1 + 0.5;
+    });
+
+    beltMats.forEach(function (mat) { mat.map.offset.x -= dt * 0.15; });
+
+    movingEggs.forEach(function (egg) {
+      var t = ((elapsed * 0.35) + egg.userData.startOffset) % 7.4;
+      egg.position.set(-16.6 + t, 0.98, -3.9);
+      egg.visible = t < 7.2;
+    });
+
+    hotspotMeshes.forEach(function (m, i) {
+      m.position.y = m.userData.baseY + Math.sin(elapsed * 1.5 + i) * 0.1;
+      m.rotation.y += dt * 0.6;
+    });
+
+    glowSprites.forEach(function (sp, i) {
+      sp.material.opacity = sp.userData.baseOpacity * (0.82 + Math.sin(elapsed * 3 + i * 1.7) * 0.18);
+    });
+
+    clouds.forEach(function (cloud) {
+      cloud.userData.angle += dt * cloud.userData.driftSpeed;
+      cloud.position.x = Math.cos(cloud.userData.angle) * cloud.userData.radius;
+      cloud.position.z = Math.sin(cloud.userData.angle) * cloud.userData.radius;
+    });
+    stars.material.opacity += ((isDark ? 0.85 : 0) - stars.material.opacity) * Math.min(1, dt * 2);
+    stars.material.opacity *= 0.998 + Math.sin(elapsed * 3) * 0.002;
+
+    cctvUnits.forEach(function (cam, i) {
+      cam.rotation.y = Math.sin(elapsed * 0.35 + i) * 0.55;
+    });
+
+    // Flag ripples gently in the breeze; wind sock sways and puffs out.
+    flagpoleGroup.userData.flag.rotation.y = Math.sin(elapsed * 2.2) * 0.18;
+    flagpoleGroup.userData.flagStripe.rotation.y = flagpoleGroup.userData.flag.rotation.y;
+    windSockGroup.userData.sock.rotation.z = Math.PI / 2 + Math.sin(elapsed * 1.6) * 0.12;
+
+    if (composer) composer.render(dt); else renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>
